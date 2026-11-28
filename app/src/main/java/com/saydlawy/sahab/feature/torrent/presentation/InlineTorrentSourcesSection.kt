@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.torrent.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,8 +82,8 @@ fun InlineTorrentSourcesSection(
             .fillMaxWidth()
             .padding(horizontal = horizontalPad),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0B0D14),
-        border = BorderStroke(1.dp, Color(0xFF1E2433)),
+        color = Palette.CinematicBg,
+        border = BorderStroke(1.dp, Palette.CardSurfaceElevated),
     ) {
         Column(
             modifier = Modifier
@@ -99,7 +100,7 @@ fun InlineTorrentSourcesSection(
             ) {
                 Text(
                     text = headerLabel,
-                    color = Color(0xFF38BDF8),
+                    color = Palette.FocusCyan,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -173,7 +174,7 @@ fun InlineTorrentSourcesSection(
                 ) {
                     Text(
                         text = errorMessage,
-                        color = Color(0xFFFCA5A5),
+                        color = Palette.Danger,
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f),
                     )
@@ -196,12 +197,12 @@ fun InlineTorrentSourcesSection(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color(0xFF38BDF8),
+                            color = Palette.FocusCyan,
                             strokeWidth = 2.dp,
                         )
                         Text(
                             text = "جاري جلب المصادر من الإضافات...",
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             fontSize = 13.sp,
                         )
                     }
@@ -209,7 +210,7 @@ fun InlineTorrentSourcesSection(
                 filtered.isEmpty() -> {
                     Text(
                         text = "لا توجد مصادر مطابقة لهذا الفلتر.",
-                        color = Color(0xFF94A3B8),
+                        color = Palette.TextDim,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
@@ -240,7 +241,7 @@ private fun InlineStreamCard(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val borderColor = if (focused) Color(0xFF38BDF8) else Color(0xFF1E2433)
+    val borderColor = if (focused) Palette.FocusCyan else Palette.CardSurfaceElevated
     val bgColor = if (focused) Color(0xFF151C2C) else Color(0xFF101420)
 
     Surface(
@@ -262,10 +263,10 @@ private fun InlineStreamCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (candidate.isInstantCached || candidate.isDirectHttp) {
-                    SourceBadge(text = "⚡ فوري", bg = Color(0xFF064E3B), fg = Color(0xFF34D399))
+                    SourceBadge(text = "⚡ فوري", bg = Color(0xFF064E3B), fg = Palette.Emerald)
                 }
                 if (candidate.resolution.isNotBlank()) {
-                    SourceBadge(text = candidate.resolution, bg = Color(0xFF1E3A8A), fg = Color(0xFF93C5FD))
+                    SourceBadge(text = candidate.resolution, bg = Color(0xFF1E3A8A), fg = Palette.Glow)
                 }
                 if (candidate.hdrTag.isNotBlank()) {
                     SourceBadge(text = candidate.hdrTag, bg = Color(0xFF4C1D95), fg = Color(0xFFD8B4FE))
@@ -273,8 +274,8 @@ private fun InlineStreamCard(
                 candidate.sizeGb?.let { gb ->
                     SourceBadge(
                         text = String.format(Locale.US, "%.1f GB", gb),
-                        bg = Color(0xFF1E293B),
-                        fg = Color(0xFFCBD5E1),
+                        bg = Palette.CardSurfaceElevated,
+                        fg = Palette.Text,
                     )
                 }
             }
@@ -295,7 +296,7 @@ private fun InlineStreamCard(
             ) {
                 Text(
                     text = candidate.addonName,
-                    color = Color(0xFF38BDF8),
+                    color = Palette.FocusCyan,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -305,14 +306,14 @@ private fun InlineStreamCard(
                 if (isResolving) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
-                        color = Color(0xFF38BDF8),
+                        color = Palette.FocusCyan,
                         strokeWidth = 2.dp,
                     )
                 } else {
                     candidate.seeders?.let { seeds ->
                         Text(
                             text = "🌱 $seeds",
-                            color = Color(0xFF94A3B8),
+                            color = Palette.TextDim,
                             fontSize = 11.sp,
                         )
                     }
@@ -347,14 +348,14 @@ private fun InlineChip(
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = when {
-        selected -> Color(0xFF1D4ED8)
-        focused -> Color(0xFF1E293B)
+        selected -> Palette.Royal
+        focused -> Palette.CardSurfaceElevated
         else -> Color(0xFF121622)
     }
     val border = when {
-        focused -> Color(0xFF38BDF8)
-        selected -> Color(0xFF60A5FA)
-        else -> Color(0xFF1E2433)
+        focused -> Palette.FocusCyan
+        selected -> Palette.Glow
+        else -> Palette.CardSurfaceElevated
     }
     Surface(
         modifier = Modifier
@@ -366,7 +367,7 @@ private fun InlineChip(
     ) {
         Text(
             text = label,
-            color = if (selected || focused) Color.White else Color(0xFFCBD5E1),
+            color = if (selected || focused) Color.White else Palette.Text,
             fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,

@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,18 +51,18 @@ internal fun CustomWatchlistsCarouselSection(
                 )
                 Text(
                     text = "أنشئ قائمة من اسم ممثل أو قائمة أفلام محددة",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             var addFocused by remember { mutableStateOf(false) }
             Surface(
-                color = if (addFocused) Color(0xFF2563EB) else Color(0xFF1E293B),
+                color = if (addFocused) Palette.Royal else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .border(
                         width = if (addFocused) 2.dp else 1.dp,
-                        color = if (addFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                        color = if (addFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                         shape = RoundedCornerShape(10.dp),
                     )
                     .onFocusChanged { addFocused = it.isFocused }
@@ -87,13 +88,13 @@ internal fun CustomWatchlistsCarouselSection(
                     var focused by remember { mutableStateOf(false) }
                     val isActor = wl.kind == InstantCustomWatchlist.KIND_ACTOR
                     Surface(
-                        color = if (focused) Color(0xFF1D4ED8) else Color(0xFF162033),
+                        color = if (focused) Palette.Royal else Palette.CardSurface,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .width(210.dp)
                             .border(
                                 width = if (focused) 2.dp else 1.dp,
-                                color = if (focused) Color(0xFF38BDF8) else Color(0xFF334155),
+                                color = if (focused) Palette.FocusCyan else Palette.CardBorderIdle,
                                 shape = RoundedCornerShape(12.dp),
                             )
                             .onFocusChanged { focused = it.isFocused }
@@ -107,13 +108,13 @@ internal fun CustomWatchlistsCarouselSection(
                             ) {
                                 Text(
                                     text = if (isActor) "👤 قائمة ممثل" else "🎬 قائمة مخصصة",
-                                    color = Color(0xFF38BDF8),
+                                    color = Palette.FocusCyan,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
                                     text = "حذف",
-                                    color = Color(0xFFF87171),
+                                    color = Palette.Danger,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.clickable { onDeleteWatchlist(wl.id) },
                                 )
@@ -129,7 +130,7 @@ internal fun CustomWatchlistsCarouselSection(
                             )
                             Text(
                                 text = if (isActor) "اضغط لعرض كل الأعمال" else "${wl.items.size} عمل محفوظ",
-                                color = Color(0xFF94A3B8),
+                                color = Palette.TextDim,
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -155,9 +156,9 @@ internal fun CreateWatchlistDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
-        containerColor = Color(0xFF0F172A),
+        containerColor = Palette.CinematicBgSecondary,
         titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        textContentColor = Palette.Text,
         title = {
             Text(
                 text = "إنشاء قائمة مشاهدة جديدة",
@@ -211,7 +212,7 @@ internal fun CreateWatchlistDialog(
                 if (errorMsg != null) {
                     Text(
                         text = errorMsg.orEmpty(),
-                        color = Color(0xFFF87171),
+                        color = Palette.Danger,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

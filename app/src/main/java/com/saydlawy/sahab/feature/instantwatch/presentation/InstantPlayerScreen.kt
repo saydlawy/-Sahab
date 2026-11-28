@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -359,7 +360,7 @@ fun InstantPlayerScreen(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(24.dp)
-                    .background(Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                    .background(Palette.CardSurfaceElevated, RoundedCornerShape(16.dp))
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -372,7 +373,7 @@ fun InstantPlayerScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = errorMessage.orEmpty(),
-                    color = Color(0xFFCBD5E1),
+                    color = Palette.Text,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -383,12 +384,12 @@ fun InstantPlayerScreen(
                             sessionManager.securityMonitor.clearFailure()
                             reloadKey++
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                     ) {
                         Text("إعادة المحاولة", color = Color.White)
                     }
                     TextButton(onClick = onClose) {
-                        Text("رجوع", color = Color(0xFF94A3B8))
+                        Text("رجوع", color = Palette.TextDim)
                     }
                 }
             }
@@ -949,7 +950,7 @@ fun InstantPlayerScreen(
                     .widthIn(max = 360.dp)
                     .heightIn(max = 460.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF50F172A))
+                    .background(Palette.DialogBg)
                     .verticalScroll(rememberScrollState())
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -967,8 +968,8 @@ fun InstantPlayerScreen(
                     )
                     CompactBarChip(
                         label = "إغلاق",
-                        bgColor = Color(0xFF1E293B),
-                        textColor = Color(0xFF60A5FA),
+                        bgColor = Palette.CardSurfaceElevated,
+                        textColor = Palette.Glow,
                         onClick = { showEnginePanel = false },
                     )
                 }
@@ -984,10 +985,10 @@ fun InstantPlayerScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                                color = if (focused) Palette.Glow else Color.Transparent,
                                 shape = RoundedCornerShape(10.dp),
                             )
-                            .background(if (active) Color(0xFF2563EB) else if (focused) Color(0xFF334155) else Color(0xFF1E293B))
+                            .background(if (active) Palette.Royal else if (focused) Palette.CardBorderIdle else Palette.CardSurfaceElevated)
                             .onFocusChanged { focused = it.isFocused }
                             .clickable {
                                 useExoPlayer = false
@@ -1004,7 +1005,7 @@ fun InstantPlayerScreen(
                         )
                         Text(
                             text = "الأكثر استقراراً مع السيرفرات المحمية + مزامنة تلقائية للترجمة وحظر للإعلانات.",
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             fontSize = 11.sp,
                         )
                     }
@@ -1021,10 +1022,10 @@ fun InstantPlayerScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                                color = if (focused) Palette.Glow else Color.Transparent,
                                 shape = RoundedCornerShape(10.dp),
                             )
-                            .background(if (active) Color(0xFF059669) else if (focused) Color(0xFF334155) else Color(0xFF1E293B))
+                            .background(if (active) Color(0xFF059669) else if (focused) Palette.CardBorderIdle else Palette.CardSurfaceElevated)
                             .onFocusChanged { focused = it.isFocused }
                             .clickable {
                                 if (ready) {
@@ -1054,7 +1055,7 @@ fun InstantPlayerScreen(
                             } else {
                                 "ينتظر التقاط رابط البث (.m3u8) من السيرفر؛ ابدأ تشغيل الفيديو في WebView ثم جرّب التبديل."
                             },
-                            color = if (ready) Color(0xFFA7F3D0) else Color(0xFF94A3B8),
+                            color = if (ready) Color(0xFFA7F3D0) else Palette.TextDim,
                             fontSize = 11.sp,
                         )
                     }
@@ -1063,7 +1064,7 @@ fun InstantPlayerScreen(
                 if (sniffedStreams.isNotEmpty()) {
                     Text(
                         text = "الجودات / الروابط الملتقطة (${sniffedStreams.size})",
-                        color = Color(0xFF94A3B8),
+                        color = Palette.TextDim,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1077,14 +1078,14 @@ fun InstantPlayerScreen(
                                 .clip(RoundedCornerShape(8.dp))
                                 .border(
                                     width = if (qFocused) 2.dp else 0.dp,
-                                    color = if (qFocused) Color(0xFF60A5FA) else Color.Transparent,
+                                    color = if (qFocused) Palette.Glow else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp),
                                 )
                                 .background(
                                     when {
                                         isSelected -> Color(0xFF065F46)
-                                        qFocused -> Color(0xFF334155)
-                                        else -> Color(0xFF1E293B)
+                                        qFocused -> Palette.CardBorderIdle
+                                        else -> Palette.CardSurfaceElevated
                                     },
                                 )
                                 .onFocusChanged { qFocused = it.isFocused }
@@ -1119,7 +1120,7 @@ fun InstantPlayerScreen(
                 if (!exoStatusMessage.isNullOrBlank()) {
                     Text(
                         text = exoStatusMessage.orEmpty(),
-                        color = Color(0xFFFCA5A5),
+                        color = Palette.Danger,
                         fontSize = 11.sp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1138,7 +1139,7 @@ fun InstantPlayerScreen(
                     .padding(top = 74.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(Color(0xE60F172A))
-                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(999.dp))
+                    .border(1.dp, Palette.FocusCyan, RoundedCornerShape(999.dp))
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 Text(text = badge, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1154,8 +1155,8 @@ fun InstantPlayerScreen(
                     .widthIn(max = 360.dp)
                     .heightIn(max = 460.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF50F172A))
-                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
+                    .background(Palette.DialogBg)
+                    .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(16.dp))
                     .padding(14.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1173,22 +1174,22 @@ fun InstantPlayerScreen(
                     )
                     CompactBarChip(
                         label = "إغلاق",
-                        bgColor = Color(0xFF1E293B),
-                        textColor = Color(0xFF60A5FA),
+                        bgColor = Palette.CardSurfaceElevated,
+                        textColor = Palette.Glow,
                         onClick = { showTracksPanel = false },
                     )
                 }
 
                 Text(
                     text = "مسارات الصوت (${audioTracks.size})",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 if (audioTracks.isEmpty()) {
                     Text(
                         text = "لا توجد مسارات صوت إضافية في هذا الملف.",
-                        color = Color(0xFF64748B),
+                        color = Palette.TextMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
@@ -1201,14 +1202,14 @@ fun InstantPlayerScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
                                     width = if (focused) 2.dp else 0.dp,
-                                    color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                                    color = if (focused) Palette.Glow else Color.Transparent,
                                     shape = RoundedCornerShape(10.dp),
                                 )
                                 .background(
                                     when {
-                                        track.isSelected -> Color(0xFF2563EB)
-                                        focused -> Color(0xFF334155)
-                                        else -> Color(0xFF1E293B)
+                                        track.isSelected -> Palette.Royal
+                                        focused -> Palette.CardBorderIdle
+                                        else -> Palette.CardSurfaceElevated
                                     },
                                 )
                                 .onFocusChanged { focused = it.isFocused }
@@ -1228,11 +1229,11 @@ fun InstantPlayerScreen(
                     }
                 }
 
-                HorizontalDivider(color = Color(0xFF1E293B))
+                HorizontalDivider(color = Palette.CardSurfaceElevated)
 
                 Text(
                     text = "الترجمة المدمجة (${embeddedSubtitleTracks.size})",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1246,14 +1247,14 @@ fun InstantPlayerScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 width = if (offFocused) 2.dp else 0.dp,
-                                color = if (offFocused) Color(0xFF60A5FA) else Color.Transparent,
+                                color = if (offFocused) Palette.Glow else Color.Transparent,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .background(
                                 when {
-                                    noneSelected -> Color(0xFF475569)
-                                    offFocused -> Color(0xFF334155)
-                                    else -> Color(0xFF1E293B)
+                                    noneSelected -> Palette.CardBorderIdle
+                                    offFocused -> Palette.CardBorderIdle
+                                    else -> Palette.CardSurfaceElevated
                                 },
                             )
                             .onFocusChanged { offFocused = it.isFocused }
@@ -1278,14 +1279,14 @@ fun InstantPlayerScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                                color = if (focused) Palette.Glow else Color.Transparent,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .background(
                                 when {
                                     track.isSelected -> Color(0xFF059669)
-                                    focused -> Color(0xFF334155)
-                                    else -> Color(0xFF1E293B)
+                                    focused -> Palette.CardBorderIdle
+                                    else -> Palette.CardSurfaceElevated
                                 },
                             )
                             .onFocusChanged { focused = it.isFocused }
@@ -1315,7 +1316,7 @@ fun InstantPlayerScreen(
                     .onPreviewKeyEvent { it.key == Key.DirectionLeft || it.key == Key.DirectionRight }
                     .widthIn(max = 320.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xF50F172A))
+                    .background(Palette.DialogBg)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1332,8 +1333,8 @@ fun InstantPlayerScreen(
                     )
                     CompactBarChip(
                         label = "إغلاق",
-                        bgColor = Color(0xFF1E293B),
-                        textColor = Color(0xFF60A5FA),
+                        bgColor = Palette.CardSurfaceElevated,
+                        textColor = Palette.Glow,
                         onClick = { showServerPanel = false },
                     )
                 }
@@ -1347,14 +1348,14 @@ fun InstantPlayerScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                                color = if (focused) Palette.Glow else Color.Transparent,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .background(
                                 when {
-                                    active -> Color(0xFF2563EB)
-                                    focused -> Color(0xFF334155)
-                                    else -> Color(0xFF1E293B)
+                                    active -> Palette.Royal
+                                    focused -> Palette.CardBorderIdle
+                                    else -> Palette.CardSurfaceElevated
                                 }
                             )
                             .onFocusChanged { focused = it.isFocused }
@@ -1511,7 +1512,7 @@ private fun CompactBarChip(
             .clip(RoundedCornerShape(10.dp))
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.14f),
+                color = if (focused) Palette.FocusCyan else Color.White.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(10.dp),
             )
             .background(if (focused) bgColor.copy(alpha = 1f) else bgColor.copy(alpha = 0.92f))
@@ -1568,7 +1569,7 @@ private fun SubtitleSyncControlPanel(
             .fillMaxWidth()
             .heightIn(max = 520.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xF50F172A))
+            .background(Palette.DialogBg)
             .verticalScroll(rememberScrollState())
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1586,8 +1587,8 @@ private fun SubtitleSyncControlPanel(
             )
             CompactBarChip(
                 label = "إغلاق",
-                bgColor = Color(0xFF1E293B),
-                textColor = Color(0xFF60A5FA),
+                bgColor = Palette.CardSurfaceElevated,
+                textColor = Palette.Glow,
                 onClick = onClose,
             )
         }
@@ -1604,8 +1605,8 @@ private fun SubtitleSyncControlPanel(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .border(if (tabFocused) 2.dp else 0.dp, if (tabFocused) Color(0xFF38BDF8) else Color.Transparent, RoundedCornerShape(8.dp))
-                        .background(if (isSelected) Color(0xFF2563EB) else Color(0xFF1E293B))
+                        .border(if (tabFocused) 2.dp else 0.dp, if (tabFocused) Palette.FocusCyan else Color.Transparent, RoundedCornerShape(8.dp))
+                        .background(if (isSelected) Palette.Royal else Palette.CardSurfaceElevated)
                         .onFocusChanged { tabFocused = it.isFocused }
                         .clickable { onSelectSource(src) }
                         .padding(vertical = 7.dp),
@@ -1613,7 +1614,7 @@ private fun SubtitleSyncControlPanel(
                 ) {
                     Text(
                         text = src.label,
-                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                        color = if (isSelected) Color.White else Palette.TextDim,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -1626,14 +1627,14 @@ private fun SubtitleSyncControlPanel(
         OutlinedTextField(
             value = manualQuery,
             onValueChange = onManualQueryChange,
-            placeholder = { Text("بحث يدوي باسم الفيلم أو النسخة...", color = Color(0xFF64748B), fontSize = 12.sp) },
+            placeholder = { Text("بحث يدوي باسم الفيلم أو النسخة...", color = Palette.TextMuted, fontSize = 12.sp) },
             singleLine = true,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White,
                 focusedBorderColor = Color(0xFF3B82F6),
-                unfocusedBorderColor = Color(0xFF334155),
-                cursorColor = Color(0xFF60A5FA),
+                unfocusedBorderColor = Palette.CardBorderIdle,
+                cursorColor = Palette.Glow,
             ),
             modifier = Modifier.fillMaxWidth().tvFieldEscape(),
         )
@@ -1646,7 +1647,7 @@ private fun SubtitleSyncControlPanel(
             Button(
                 onClick = { onSearchOnline(false) },
                 enabled = !onlineSearching,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             ) {
@@ -1666,21 +1667,21 @@ private fun SubtitleSyncControlPanel(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("بحث بالاسم", color = Color(0xFF93C5FD), fontSize = 11.sp, maxLines = 1)
+                Text("بحث بالاسم", color = Palette.Glow, fontSize = 11.sp, maxLines = 1)
             }
             OutlinedButton(
                 onClick = onPickFile,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("ملف محلي", color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1)
+                Text("ملف محلي", color = Palette.Text, fontSize = 11.sp, maxLines = 1)
             }
         }
 
         if (!onlineStatus.isNullOrBlank()) {
             Text(
                 text = onlineStatus,
-                color = Color(0xFF93C5FD),
+                color = Palette.Glow,
                 fontSize = 12.sp,
             )
         }
@@ -1690,7 +1691,7 @@ private fun SubtitleSyncControlPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1E293B))
+                    .background(Palette.CardSurfaceElevated)
                     .padding(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -1699,7 +1700,7 @@ private fun SubtitleSyncControlPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF0F172A))
+                            .background(Palette.CinematicBgSecondary)
                             .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -1719,7 +1720,7 @@ private fun SubtitleSyncControlPanel(
                                     .weight(1f)
                                     .padding(end = 6.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .border(if (labelFocused) 2.dp else 0.dp, if (labelFocused) Color(0xFF38BDF8) else Color.Transparent, RoundedCornerShape(6.dp))
+                                    .border(if (labelFocused) 2.dp else 0.dp, if (labelFocused) Palette.FocusCyan else Color.Transparent, RoundedCornerShape(6.dp))
                                     .onFocusChanged { labelFocused = it.isFocused }
                                     .clickable { onSelectOnline(opt) }
                                     .padding(4.dp),
@@ -1727,13 +1728,13 @@ private fun SubtitleSyncControlPanel(
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 CompactBarChip(
                                     label = "معاينة",
-                                    bgColor = Color(0xFF334155),
-                                    textColor = Color(0xFFE2E8F0),
+                                    bgColor = Palette.CardBorderIdle,
+                                    textColor = Palette.Text,
                                     onClick = { onPreviewOnline(opt) },
                                 )
                                 CompactBarChip(
                                     label = "تطبيق",
-                                    bgColor = Color(0xFF1D4ED8),
+                                    bgColor = Palette.Royal,
                                     textColor = Color.White,
                                     onClick = { onSelectOnline(opt) },
                                 )
@@ -1748,7 +1749,7 @@ private fun SubtitleSyncControlPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFF1E293B))
+                                    .background(Palette.CardSurfaceElevated)
                                     .padding(6.dp),
                             )
                         }
@@ -1757,7 +1758,7 @@ private fun SubtitleSyncControlPanel(
             }
         }
 
-        HorizontalDivider(color = Color(0xFF1E293B))
+        HorizontalDivider(color = Palette.CardSurfaceElevated)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1766,7 +1767,7 @@ private fun SubtitleSyncControlPanel(
         ) {
             Text(
                 text = if (hasSubtitles) "إظهار الترجمة ($cuesCount سطر)" else "إظهار الترجمة الخارجية",
-                color = Color(0xFFCBD5E1),
+                color = Palette.Text,
                 fontSize = 13.sp,
             )
             Switch(checked = visible, onCheckedChange = onToggleVisible)
@@ -1786,7 +1787,7 @@ private fun SubtitleSyncControlPanel(
             )
             Text(
                 text = if (autoSyncActive) "مزامنة تلقائية ✓" else "مؤقت يدوي",
-                color = if (autoSyncActive) Color(0xFF34D399) else Color(0xFFFBBF24),
+                color = if (autoSyncActive) Palette.Emerald else Palette.Gold,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1817,7 +1818,7 @@ private fun SubtitleSyncControlPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("حجم الخط: $fontSizeSp", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+            Text("حجم الخط: $fontSizeSp", color = Palette.Text, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SyncStepButton("-", Modifier.widthIn(min = 44.dp)) { onAdjustFontSize(-2) }
                 SyncStepButton("+", Modifier.widthIn(min = 44.dp)) { onAdjustFontSize(2) }
@@ -1825,7 +1826,7 @@ private fun SubtitleSyncControlPanel(
         }
 
         if (isEmbedSource && hasSubtitles) {
-            HorizontalDivider(color = Color(0xFF1E293B))
+            HorizontalDivider(color = Palette.CardSurfaceElevated)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1837,7 +1838,7 @@ private fun SubtitleSyncControlPanel(
                 ) {
                     Text(
                         text = if (embedTimerRunning) "إيقاف المؤقت" else "تشغيل المؤقت",
-                        color = Color(0xFF34D399),
+                        color = Palette.Emerald,
                         fontSize = 12.sp,
                     )
                 }
@@ -1846,7 +1847,7 @@ private fun SubtitleSyncControlPanel(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("تصفير الوقت", color = Color(0xFFFCA5A5), fontSize = 12.sp)
+                    Text("تصفير الوقت", color = Palette.Danger, fontSize = 12.sp)
                 }
             }
         }
@@ -1868,14 +1869,14 @@ private fun SyncStepButton(
             .clip(RoundedCornerShape(10.dp))
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) Color(0xFF38BDF8) else Color(0xFF334155),
+                color = if (focused) Palette.FocusCyan else Palette.CardBorderIdle,
                 shape = RoundedCornerShape(10.dp),
             )
             .background(
                 when {
-                    focused -> Color(0xFF2563EB)
+                    focused -> Palette.Royal
                     highlight -> Color(0xFF1E3A8A)
-                    else -> Color(0xFF1E293B)
+                    else -> Palette.CardSurfaceElevated
                 }
             )
             .onFocusChanged { focused = it.isFocused }
@@ -1885,7 +1886,7 @@ private fun SyncStepButton(
     ) {
         Text(
             text = label,
-            color = if (highlight) Color(0xFF93C5FD) else Color.White,
+            color = if (highlight) Palette.Glow else Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

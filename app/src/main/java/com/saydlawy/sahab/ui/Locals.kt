@@ -26,10 +26,18 @@ enum class DisplayMode {
     TABLET_OR_TV,
 }
 
+/** Explicit 3-tier form factor to separate Phone (portrait), Tablet (touch wide), and TV (D-Pad) designs. */
+enum class ScreenFormFactor {
+    PHONE_PORTRAIT,
+    TABLET,
+    TV,
+}
+
 data class AdaptiveWindowInfo(
     val widthClass: WidthSizeClass = WidthSizeClass.COMPACT,
     val heightClass: HeightSizeClass = HeightSizeClass.MEDIUM,
     val mode: DisplayMode = DisplayMode.PHONE_PORTRAIT,
+    val formFactor: ScreenFormFactor = ScreenFormFactor.PHONE_PORTRAIT,
     val widthDp: Dp = 390.dp,
     val heightDp: Dp = 844.dp,
 ) {
@@ -37,6 +45,8 @@ data class AdaptiveWindowInfo(
     val isPhonePortrait: Boolean get() = mode == DisplayMode.PHONE_PORTRAIT
     val isPhoneLandscape: Boolean get() = mode == DisplayMode.PHONE_LANDSCAPE
     val isLargeScreen: Boolean get() = mode == DisplayMode.TABLET_OR_TV
+    val isTv: Boolean get() = formFactor == ScreenFormFactor.TV
+    val isTablet: Boolean get() = formFactor == ScreenFormFactor.TABLET
 }
 
 fun computeAdaptiveWindowInfo(
@@ -62,10 +72,16 @@ fun computeAdaptiveWindowInfo(
         isLandscape -> DisplayMode.PHONE_LANDSCAPE
         else -> DisplayMode.PHONE_PORTRAIT
     }
+    val formFactor = when {
+        isTv -> ScreenFormFactor.TV
+        smallestDimension >= 600.dp -> ScreenFormFactor.TABLET
+        else -> ScreenFormFactor.PHONE_PORTRAIT
+    }
     return AdaptiveWindowInfo(
         widthClass = widthClass,
         heightClass = heightClass,
         mode = mode,
+        formFactor = formFactor,
         widthDp = maxWidth,
         heightDp = maxHeight,
     )

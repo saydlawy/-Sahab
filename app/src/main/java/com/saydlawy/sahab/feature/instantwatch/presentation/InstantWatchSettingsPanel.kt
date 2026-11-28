@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +55,7 @@ fun InstantWatchSettingsPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFF111827), RoundedCornerShape(16.dp))
+            .background(Palette.CardSurface, RoundedCornerShape(16.dp))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -67,7 +68,7 @@ fun InstantWatchSettingsPanel(
         Text(
             text = "وحدة مشاهدة معزولة بالكامل تعتمد على TMDB والمشغل المحمي دون التأثير على IPTV.",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF94A3B8),
+            color = Palette.TextDim,
         )
 
         SettingToggleRow(
@@ -94,7 +95,7 @@ fun InstantWatchSettingsPanel(
             onCheckedChange = { sessionManager.preferences.setSaveProgressLocally(it) },
         )
 
-        HorizontalDivider(color = Color(0xFF1E293B))
+        HorizontalDivider(color = Palette.CardSurfaceElevated)
 
         Text(
             text = "مفاتيح محركات الترجمة (اختياري)",
@@ -105,24 +106,24 @@ fun InstantWatchSettingsPanel(
         Text(
             text = "أضف مفتاح SubDL أو OpenSubtitles الرسمي للحصول على ترجمات عربية بشرية أدق. بدون مفاتيح يعمل المصدر المجاني تلقائياً.",
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF94A3B8),
+            color = Palette.TextDim,
         )
 
         val fieldColors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,
             unfocusedTextColor = Color.White,
             focusedBorderColor = Color(0xFF3B82F6),
-            unfocusedBorderColor = Color(0xFF334155),
-            focusedLabelColor = Color(0xFF93C5FD),
-            unfocusedLabelColor = Color(0xFF94A3B8),
-            cursorColor = Color(0xFF60A5FA),
+            unfocusedBorderColor = Palette.CardBorderIdle,
+            focusedLabelColor = Palette.Glow,
+            unfocusedLabelColor = Palette.TextDim,
+            cursorColor = Palette.Glow,
         )
 
         OutlinedTextField(
             value = subdlKey,
             onValueChange = { subdlKey = it },
             label = { Text("مفتاح SubDL API") },
-            placeholder = { Text("اختياري — الأفضل للترجمات العربية", color = Color(0xFF64748B)) },
+            placeholder = { Text("اختياري — الأفضل للترجمات العربية", color = Palette.TextMuted) },
             singleLine = true,
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth().tvFieldEscape(),
@@ -132,7 +133,7 @@ fun InstantWatchSettingsPanel(
             value = openSubKey,
             onValueChange = { openSubKey = it },
             label = { Text("مفتاح OpenSubtitles API") },
-            placeholder = { Text("اختياري — لاستبعاد الترجمة الآلية", color = Color(0xFF64748B)) },
+            placeholder = { Text("اختياري — لاستبعاد الترجمة الآلية", color = Palette.TextMuted) },
             singleLine = true,
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth().tvFieldEscape(),
@@ -143,16 +144,16 @@ fun InstantWatchSettingsPanel(
                 sessionManager.preferences.setSubtitleApiKeys(subdlKey, openSubKey)
                 feedback = "تم حفظ مفاتيح الترجمة بنجاح."
             },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
         ) {
             Text("حفظ مفاتيح الترجمة", color = Color.White)
         }
 
-        HorizontalDivider(color = Color(0xFF1E293B))
+        HorizontalDivider(color = Palette.CardSurfaceElevated)
 
         sessionManager.torrentController?.let { torrentCtrl ->
             TorrentSettingsPanel(controller = torrentCtrl)
-            HorizontalDivider(color = Color(0xFF1E293B))
+            HorizontalDivider(color = Palette.CardSurfaceElevated)
         }
 
         Spacer(Modifier.height(2.dp))
@@ -164,7 +165,7 @@ fun InstantWatchSettingsPanel(
                     feedback = "تم مسح سجل المشاهدة الفورية بنجاح."
                 }
             },
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger),
         ) {
             Text("مسح سجل المشاهدة الفورية")
         }
@@ -172,7 +173,7 @@ fun InstantWatchSettingsPanel(
         if (!feedback.isNullOrBlank()) {
             Text(
                 text = feedback.orEmpty(),
-                color = Color(0xFF34D399),
+                color = Palette.Emerald,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -195,10 +196,10 @@ private fun SettingToggleRow(
             .clip(shape)
             .border(
                 width = if (focused) 2.dp else 0.dp,
-                color = if (focused) Color(0xFF38BDF8) else Color.Transparent,
+                color = if (focused) Palette.FocusCyan else Color.Transparent,
                 shape = shape,
             )
-            .background(Color(0xFF1E293B), shape)
+            .background(Palette.CardSurfaceElevated, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(role = Role.Switch) { onCheckedChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -214,7 +215,7 @@ private fun SettingToggleRow(
             )
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Palette.TextDim,
                 style = MaterialTheme.typography.bodySmall,
             )
         }

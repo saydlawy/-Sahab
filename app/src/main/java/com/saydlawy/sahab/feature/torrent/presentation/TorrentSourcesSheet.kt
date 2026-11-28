@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.torrent.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -108,8 +109,8 @@ fun TorrentSourcesSheet(
                 .fillMaxHeight(0.86f)
                 .clickable(enabled = false, onClick = {}),
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF0B0D14),
-            border = BorderStroke(1.dp, Color(0xFF1E2433)),
+            color = Palette.CinematicBg,
+            border = BorderStroke(1.dp, Palette.CardSurfaceElevated),
         ) {
             Column(
                 modifier = Modifier
@@ -125,13 +126,13 @@ fun TorrentSourcesSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "مصادر 4K / Blu-ray",
-                            color = Color(0xFF38BDF8),
+                            color = Palette.FocusCyan,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = title,
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -202,7 +203,7 @@ fun TorrentSourcesSheet(
                     ) {
                         Text(
                             text = errorMessage,
-                            color = Color(0xFFFCA5A5),
+                            color = Palette.Danger,
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f),
                         )
@@ -226,10 +227,10 @@ fun TorrentSourcesSheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                CircularProgressIndicator(color = Color(0xFF38BDF8))
+                                CircularProgressIndicator(color = Palette.FocusCyan)
                                 Text(
                                     text = "جارٍ البحث في الإضافات عن أفضل جودات 4K و Blu-ray...",
-                                    color = Color(0xFFCBD5E1),
+                                    color = Palette.Text,
                                     fontSize = 14.sp,
                                 )
                             }
@@ -249,7 +250,7 @@ fun TorrentSourcesSheet(
                                 } else {
                                     "لا توجد مصادر مطابقة لهذا الفلتر."
                                 },
-                                color = Color(0xFF94A3B8),
+                                color = Palette.TextDim,
                                 fontSize = 14.sp,
                             )
                         }
@@ -292,11 +293,11 @@ private fun TorrentCandidateCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
-        focused -> Color(0xFF38BDF8)
+        focused -> Palette.FocusCyan
         candidate.isInstantCached -> Color(0xFF10B981)
-        else -> Color(0xFF334155)
+        else -> Palette.CardBorderIdle
     }
-    val bgColor = if (focused) Color(0xFF1E293B) else Color(0xFF111827)
+    val bgColor = if (focused) Palette.CardSurfaceElevated else Palette.CardSurface
 
     Surface(
         modifier = modifier
@@ -329,7 +330,7 @@ private fun TorrentCandidateCard(
                         val is4k = candidate.resolutionRank >= 4
                         MetaBadge(
                             text = candidate.resolution,
-                            bg = if (is4k) Color(0xFF7C3AED) else Color(0xFF1D4ED8),
+                            bg = if (is4k) Color(0xFF7C3AED) else Palette.Royal,
                             fg = Color.White,
                         )
                     }
@@ -340,17 +341,17 @@ private fun TorrentCandidateCard(
                         MetaBadge(candidate.hdrTag, Color(0xFFB45309), Color(0xFFFEF3C7))
                     }
                     if (candidate.audioTag.isNotBlank()) {
-                        MetaBadge("🔊 ${candidate.audioTag}", Color(0xFF334155), Color(0xFFE2E8F0))
+                        MetaBadge("🔊 ${candidate.audioTag}", Palette.CardBorderIdle, Palette.Text)
                     }
                     candidate.sizeGb?.let { gb ->
                         MetaBadge(
                             text = String.format(Locale.US, "%.1f GB", gb),
-                            bg = Color(0xFF1E293B),
-                            fg = Color(0xFF93C5FD),
+                            bg = Palette.CardSurfaceElevated,
+                            fg = Palette.Glow,
                         )
                     }
                     candidate.seeders?.let { s ->
-                        MetaBadge("👤 $s", Color(0xFF1E293B), Color(0xFF86EFAC))
+                        MetaBadge("👤 $s", Palette.CardSurfaceElevated, Color(0xFF86EFAC))
                     }
                 }
 
@@ -363,7 +364,7 @@ private fun TorrentCandidateCard(
                 )
                 Text(
                     text = candidate.addonName,
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     fontSize = 11.sp,
                 )
             }
@@ -372,12 +373,12 @@ private fun TorrentCandidateCard(
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.5.dp,
-                    color = Color(0xFF38BDF8),
+                    color = Palette.FocusCyan,
                 )
             } else {
                 Text(
                     text = "▶",
-                    color = if (focused) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                    color = if (focused) Palette.FocusCyan else Palette.TextDim,
                     fontSize = 20.sp,
                 )
             }
@@ -411,10 +412,10 @@ private fun FocusableChip(
     var focused by remember { mutableStateOf(false) }
     val bg = when {
         selected -> Color(0xFF0284C7)
-        focused -> Color(0xFF334155)
-        else -> Color(0xFF1E293B)
+        focused -> Palette.CardBorderIdle
+        else -> Palette.CardSurfaceElevated
     }
-    val border = if (focused) Color(0xFF38BDF8) else Color(0xFF475569)
+    val border = if (focused) Palette.FocusCyan else Palette.CardBorderIdle
     Surface(
         modifier = Modifier
             .onFocusChanged { focused = it.isFocused }

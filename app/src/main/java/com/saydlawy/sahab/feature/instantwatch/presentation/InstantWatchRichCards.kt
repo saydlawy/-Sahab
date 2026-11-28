@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +43,7 @@ internal fun BackdropMediaCarouselSection(
     val cardW = if (isTv) 276.dp else 236.dp
     val cardH = if (isTv) 156.dp else 134.dp
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Color(0xFF38BDF8))
+        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Palette.FocusCyan)
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = horizontalPad),
@@ -71,7 +72,7 @@ private fun BackdropMediaCard(
             .scale(if (isFocused) 1.04f else 1f)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF263449),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(14.dp),
             )
             .onFocusChanged {
@@ -80,9 +81,9 @@ private fun BackdropMediaCard(
             }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(imageHeight).background(Color(0xFF0F172A))) {
+        Box(modifier = Modifier.fillMaxWidth().height(imageHeight).background(Palette.CinematicBgSecondary)) {
             val img = item.backdropUrl ?: item.posterUrl
             if (!img.isNullOrBlank()) {
                 AsyncImage(model = img, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -98,7 +99,7 @@ private fun BackdropMediaCard(
             ) {
                 if (!genreLabel.isNullOrBlank()) {
                     Surface(color = Color(0xCC1E293B), shape = RoundedCornerShape(6.dp)) {
-                        Text(genreLabel, color = Color(0xFFE2E8F0), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        Text(genreLabel, color = Palette.Text, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
                 Surface(
@@ -107,7 +108,7 @@ private fun BackdropMediaCard(
                 ) {
                     Text(
                         text = if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم",
-                        color = if (item.mediaType == InstantMediaType.TV) Color.White else Color(0xFF0B1120),
+                        color = if (item.mediaType == InstantMediaType.TV) Color.White else Palette.CinematicBg,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -128,10 +129,10 @@ private fun BackdropMediaCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     item.rating?.let {
-                        Text("★ ${String.format(Locale.US, "%.1f", it)}", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("★ ${String.format(Locale.US, "%.1f", it)}", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     item.releaseYear?.let {
-                        Text("$it", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                        Text("$it", color = Palette.Text, fontSize = 11.sp)
                     }
                 }
             }
@@ -151,7 +152,7 @@ internal fun TopTenDetailedCarouselSection(
 ) {
     val cardW = if (isTv) 320.dp else 284.dp
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Color(0xFFFBBF24))
+        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Palette.Gold)
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = horizontalPad),
@@ -180,7 +181,7 @@ private fun TopTenDetailedCard(
             .scale(if (isFocused) 1.03f else 1f)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF263449),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(14.dp),
             )
             .onFocusChanged {
@@ -189,35 +190,35 @@ private fun TopTenDetailedCard(
             }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
     ) {
         Row(modifier = Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                modifier = Modifier.width(78.dp).height(112.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F172A)),
+                modifier = Modifier.width(78.dp).height(112.dp).clip(RoundedCornerShape(10.dp)).background(Palette.CinematicBgSecondary),
             ) {
                 if (!item.posterUrl.isNullOrBlank()) {
                     AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 Surface(color = Color(0xF0FBBF24), shape = RoundedCornerShape(bottomEnd = 8.dp), modifier = Modifier.align(Alignment.TopStart)) {
-                    Text("#$rank", color = Color(0xFF0B1120), fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text("#$rank", color = Palette.CinematicBg, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.title, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     item.rating?.let {
-                        Text("★ ${String.format(Locale.US, "%.1f", it)}", color = Color(0xFFFBBF24), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("★ ${String.format(Locale.US, "%.1f", it)}", color = Palette.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم", color = Palette.FocusCyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     if (!genreLabel.isNullOrBlank()) {
-                        Text("• $genreLabel", color = Color(0xFF94A3B8), fontSize = 11.sp, maxLines = 1)
+                        Text("• $genreLabel", color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
                     }
                 }
                 item.releaseYear?.let {
-                    Text("إصدار $it", color = Color(0xFF64748B), fontSize = 10.sp)
+                    Text("إصدار $it", color = Palette.TextMuted, fontSize = 10.sp)
                 }
                 if (item.overview.isNotBlank()) {
-                    Text(item.overview, color = Color(0xFFCBD5E1), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item.overview, color = Palette.Text, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -235,7 +236,7 @@ internal fun CollectionsCarouselSection(
             title = "سلاسل الأفلام الشهيرة",
             subtitle = "شاهد كل أجزاء السلسلة بالترتيب",
             horizontalPad = horizontalPad,
-            accentColor = Color(0xFFFBBF24),
+            accentColor = Palette.Gold,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
@@ -252,20 +253,20 @@ internal fun CollectionsCarouselSection(
                         .scale(if (isFocused) 1.04f else 1f)
                         .border(
                             width = if (isFocused) 2.dp else 1.dp,
-                            color = if (isFocused) Color(0xFF38BDF8) else accent.copy(alpha = 0.45f),
+                            color = if (isFocused) Palette.FocusCyan else accent.copy(alpha = 0.45f),
                             shape = RoundedCornerShape(14.dp),
                         )
                         .onFocusChanged { isFocused = it.isFocused }
                         .clickable { onSelect(col) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+                    colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(accent.copy(alpha = 0.28f), Color(0xFF162033)),
+                                    listOf(accent.copy(alpha = 0.28f), Palette.CardSurface),
                                 ),
                             )
                             .padding(12.dp),
@@ -293,7 +294,7 @@ internal fun CollectionsCarouselSection(
                             )
                             Text(
                                 text = col.subtitle,
-                                color = Color(0xFFCBD5E1),
+                                color = Palette.Text,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                             )
@@ -316,7 +317,7 @@ internal fun RegionsCarouselSection(
             title = "تصفّح حسب الدولة واللغة",
             subtitle = "أفلام ومسلسلات من حول العالم",
             horizontalPad = horizontalPad,
-            accentColor = Color(0xFF38BDF8),
+            accentColor = Palette.FocusCyan,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
@@ -333,23 +334,23 @@ internal fun RegionsCarouselSection(
                         .scale(if (isFocused) 1.04f else 1f)
                         .border(
                             width = if (isFocused) 2.dp else 1.dp,
-                            color = if (isFocused) Color(0xFF38BDF8) else accent.copy(alpha = 0.45f),
+                            color = if (isFocused) Palette.FocusCyan else accent.copy(alpha = 0.45f),
                             shape = RoundedCornerShape(14.dp),
                         )
                         .onFocusChanged { isFocused = it.isFocused }
                         .clickable { onSelect(reg) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+                    colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.25f), Color(0xFF162033))))
+                            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.25f), Palette.CardSurface)))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(reg.title, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        Text(reg.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(reg.subtitle, color = Palette.Text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -368,7 +369,7 @@ internal fun GenresCarouselSection(
             title = "تصفّح حسب التصنيف",
             subtitle = "أفلام ومسلسلات حسب نوعك المفضل",
             horizontalPad = horizontalPad,
-            accentColor = Color(0xFFFBBF24),
+            accentColor = Palette.Gold,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
@@ -385,7 +386,7 @@ internal fun GenresCarouselSection(
                         .clickable { onSelect(genre) },
                     color = accent.copy(alpha = 0.20f),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(if (isFocused) 2.dp else 1.dp, if (isFocused) Color(0xFF38BDF8) else accent.copy(alpha = 0.6f)),
+                    border = BorderStroke(if (isFocused) 2.dp else 1.dp, if (isFocused) Palette.FocusCyan else accent.copy(alpha = 0.6f)),
                 ) {
                     Text(
                         text = genre.title,

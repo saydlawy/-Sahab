@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +43,7 @@ internal fun SectionHeader(
     title: String,
     horizontalPad: Dp,
     subtitle: String? = null,
-    accentColor: Color = Color(0xFFFBBF24),
+    accentColor: Color = Palette.Gold,
 ) {
     Column(modifier = Modifier.padding(horizontal = horizontalPad)) {
         Row(
@@ -66,7 +67,7 @@ internal fun SectionHeader(
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
-                color = Color(0xFF94A3B8),
+                color = Palette.TextDim,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(start = 12.dp, top = 2.dp),
             )
@@ -91,7 +92,7 @@ internal fun MediaCarouselSection(
             title = title,
             horizontalPad = horizontalPad,
             subtitle = subtitle,
-            accentColor = if (showRank) Color(0xFF38BDF8) else Color(0xFFFBBF24),
+            accentColor = if (showRank) Palette.FocusCyan else Palette.Gold,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
@@ -128,7 +129,7 @@ internal fun MediaPosterCard(
             .scale(if (isFocused) 1.05f else 1f)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF263449),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(14.dp),
             )
             .onFocusChanged {
@@ -137,14 +138,14 @@ internal fun MediaPosterCard(
             }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(imageHeight)
-                    .background(Color(0xFF0F172A)),
+                    .background(Palette.CinematicBgSecondary),
             ) {
                 if (!item.posterUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -173,7 +174,7 @@ internal fun MediaPosterCard(
                     ) {
                         Text(
                             text = "#$rank",
-                            color = Color(0xFF0B1120),
+                            color = Palette.CinematicBg,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -203,7 +204,7 @@ internal fun MediaPosterCard(
                     item.rating?.let { score ->
                         Text(
                             text = "★ ${String.format(Locale.US, "%.1f", score)}",
-                            color = Color(0xFFFBBF24),
+                            color = Palette.Gold,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -211,14 +212,14 @@ internal fun MediaPosterCard(
                     item.releaseYear?.let { year ->
                         Text(
                             text = "$year",
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             fontSize = 11.sp,
                         )
                     }
                     com.saydlawy.sahab.feature.instantwatch.data.TmdbCatalog.primaryGenreLabel(item.genreIds)?.let { g ->
                         Text(
                             text = "• $g",
-                            color = Color(0xFF38BDF8),
+                            color = Palette.FocusCyan,
                             fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -257,13 +258,13 @@ internal fun RecentWatchCard(
             .scale(if (isFocused) 1.05f else 1f)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF1E293B),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(12.dp),
             )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+        colors = CardDefaults.cardColors(containerColor = Palette.CardSurfaceElevated),
     ) {
         Column(modifier = Modifier.padding(6.dp)) {
             Box(
@@ -271,7 +272,7 @@ internal fun RecentWatchCard(
                     .fillMaxWidth()
                     .height(166.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF0F172A)),
+                    .background(Palette.CinematicBgSecondary),
             ) {
                 if (!entry.posterUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -297,7 +298,7 @@ internal fun RecentWatchCard(
                 } else {
                     "متابعة المشاهدة"
                 },
-                color = Color(0xFF60A5FA),
+                color = Palette.Glow,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
             )
@@ -362,8 +363,8 @@ internal fun InstantWatchTopBar(
 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onRefresh) { Text("تحديث", color = Color(0xFF94A3B8)) }
-                TextButton(onClick = onBack) { Text("رجوع", color = Color(0xFF60A5FA)) }
+                TextButton(onClick = onRefresh) { Text("تحديث", color = Palette.TextDim) }
+                TextButton(onClick = onBack) { Text("رجوع", color = Palette.Glow) }
             }
         }
 
@@ -380,7 +381,7 @@ internal fun InstantWatchTopBar(
                 placeholder = {
                     Text(
                         text = "اسم فيلم/مسلسل، رابط TMDB أو IMDb، أو رقم...",
-                        color = Color(0xFF64748B),
+                        color = Palette.TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -388,7 +389,7 @@ internal fun InstantWatchTopBar(
                 },
                 trailingIcon = {
                     if (inputText.isNotEmpty()) {
-                        TextButton(onClick = { onInputChange("") }) { Text("✕", color = Color(0xFF94A3B8)) }
+                        TextButton(onClick = { onInputChange("") }) { Text("✕", color = Palette.TextDim) }
                     }
                 },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -397,28 +398,28 @@ internal fun InstantWatchTopBar(
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF38BDF8),
-                    unfocusedBorderColor = Color(0xFF334155),
+                    focusedBorderColor = Palette.FocusCyan,
+                    unfocusedBorderColor = Palette.CardBorderIdle,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    cursorColor = Color(0xFF38BDF8),
-                    focusedContainerColor = Color(0xFF0B1120),
-                    unfocusedContainerColor = Color(0xFF0B1120),
+                    cursorColor = Palette.FocusCyan,
+                    focusedContainerColor = Palette.CinematicBg,
+                    unfocusedContainerColor = Palette.CinematicBg,
                 ),
             )
             OutlinedButton(
                 onClick = onPasteAndSearch,
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF334155)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.CardBorderIdle),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
             ) {
-                Text("لصق", color = Color(0xFFE2E8F0), fontWeight = FontWeight.Medium)
+                Text("لصق", color = Palette.Text, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onSearch,
                 enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 if (isLoading) {
@@ -430,7 +431,7 @@ internal fun InstantWatchTopBar(
         }
 
         if (!statusMessage.isNullOrBlank()) {
-            Text(text = statusMessage, color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodySmall)
+            Text(text = statusMessage, color = Palette.Danger, style = MaterialTheme.typography.bodySmall)
         }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -441,16 +442,16 @@ internal fun InstantWatchTopBar(
                     onClick = { onFilterSelected(filter) },
                     label = { Text(filter.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF2563EB),
+                        selectedContainerColor = Palette.Royal,
                         selectedLabelColor = Color.White,
-                        containerColor = Color(0xFF1E293B),
-                        labelColor = Color(0xFFCBD5E1),
+                        containerColor = Palette.CardSurfaceElevated,
+                        labelColor = Palette.Text,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = selected,
-                        borderColor = Color(0xFF334155),
-                        selectedBorderColor = Color(0xFF60A5FA),
+                        borderColor = Palette.CardBorderIdle,
+                        selectedBorderColor = Palette.Glow,
                     ),
                 )
             }

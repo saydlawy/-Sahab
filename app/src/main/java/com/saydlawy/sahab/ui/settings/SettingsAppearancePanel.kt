@@ -56,14 +56,7 @@ import com.saydlawy.sahab.ui.theme.OledAccentPresets
 import com.saydlawy.sahab.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-private data class ThemeOption(val id: String, val title: String, val subtitle: String)
 
-private val themeOptions = listOf(
-    ThemeOption("cosmic_glass", "سحاب الكوني (الافتراضي)", "خلفيات كونية زجاجية متوازنة"),
-    ThemeOption("cosmic_glass_pro", "Cosmic Glass Pro", "زجاج معزز وحدود أكثر وضوحاً"),
-    ThemeOption("oled_cinema", "سينما OLED الخالصة", "أسود خالص #000000 وتركيز سينمائي"),
-    ThemeOption("dynamic_bento", "بنتو ديناميكي", "بطاقات بارزة وتكوين مرن"),
-)
 
 @Composable
 internal fun SettingsAppearancePanel(container: AppContainer) {
@@ -80,55 +73,27 @@ internal fun SettingsAppearancePanel(container: AppContainer) {
     val showQuickCategories by prefs.showQuickCategoriesOnHome.collectAsStateWithLifecycle(initialValue = true)
     val homeChannelsLayout by prefs.homeChannelsLayout.collectAsStateWithLifecycle(initialValue = HomeChannelsLayout.CAROUSEL)
 
-    val activeThemeId = saved.selectedThemeId
+    val activeThemeId = "oled_cinema"
     val customization = saved.customization(activeThemeId)
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         VodLayoutSelectorPanel(
-            title = "تخطيط شاشة الأفلام",
-            subtitle = "اختر التصميم الخاص بقسم الأفلام بشكل مستقل",
+            title = "تخطيط التطبيق",
+            subtitle = "اختر نمط العرض الموحد للتطبيق (كلاسيك، نتفلكس، أو برايم)",
             selected = moviesLayout,
-            keyPrefix = "movies_layout",
-            onSelect = { style -> scope.launch { prefs.setMoviesLayoutStyle(style) } },
-        )
-
-        VodLayoutSelectorPanel(
-            title = "تخطيط شاشة المسلسلات",
-            subtitle = "اختر التصميم الخاص بقسم المسلسلات بشكل مستقل",
-            selected = seriesLayout,
-            keyPrefix = "series_layout",
-            onSelect = { style -> scope.launch { prefs.setSeriesLayoutStyle(style) } },
+            keyPrefix = "app_layout",
+            onSelect = { style ->
+                scope.launch {
+                    prefs.setMoviesLayoutStyle(style)
+                    prefs.setSeriesLayoutStyle(style)
+                }
+            },
         )
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), strong = true, padding = 20.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                DotTitle("ثيم التطبيق", Palette.Glow, fontSize = 18.sp)
-                themeOptions.forEach { opt ->
-                    val isSelected = activeThemeId == opt.id
-                    GlassCard(
-                        onClick = { scope.launch { prefs.setSelectedTheme(opt.id) } },
-                        selected = isSelected,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .restorableFocus(Routes.SETTINGS, "settings_theme_${opt.id}"),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(opt.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text(opt.subtitle, color = Palette.TextDim, fontSize = 12.sp)
-                            }
-                            if (isSelected) Tag("مطبق", Palette.Emerald)
-                        }
-                    }
-                }
-
-                if (activeThemeId == "oled_cinema") {
-                    Spacer(Modifier.height(4.dp))
-                    DotTitle("لون التركيز في سينما OLED", Palette.FocusCyan, fontSize = 15.sp)
+                DotTitle("ألوان ثيم OLED", Palette.FocusCyan, fontSize = 18.sp)
+                if (true) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

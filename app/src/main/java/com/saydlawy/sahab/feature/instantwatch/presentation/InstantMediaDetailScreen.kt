@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -103,7 +104,7 @@ internal fun InstantMediaDetailScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120)),
+            .background(Palette.CinematicBg),
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -113,7 +114,7 @@ internal fun InstantMediaDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (isWide) 240.dp else 220.dp)
-                    .background(Color(0xFF0B0D14)),
+                    .background(Palette.CinematicBg),
             ) {
                 val bgUrl = details?.backdropUrl ?: item.posterUrl
                 if (!bgUrl.isNullOrBlank()) {
@@ -129,7 +130,7 @@ internal fun InstantMediaDetailScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0x880B1120), Color(0xCC0B1120), Color(0xFF0B1120)),
+                                colors = listOf(Color(0x880B1120), Color(0xCC0B1120), Palette.CinematicBg),
                             ),
                         ),
                 )
@@ -142,13 +143,13 @@ internal fun InstantMediaDetailScreen(
                 ) {
                     var backFocused by remember { mutableStateOf(false) }
                     Surface(
-                        color = if (backFocused) Color(0xFF2563EB) else Color(0xCC1E293B),
+                        color = if (backFocused) Palette.Royal else Color(0xCC1E293B),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 44.dp)
                             .border(
                                 width = if (backFocused) 2.dp else 1.dp,
-                                color = if (backFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                                color = if (backFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .onFocusChanged { backFocused = it.isFocused }
@@ -169,7 +170,7 @@ internal fun InstantMediaDetailScreen(
                     ) {
                         Text(
                             text = if (isTvSeries) "مسلسل" else "فيلم",
-                            color = if (isTvSeries) Color.White else Color(0xFF0B1120),
+                            color = if (isTvSeries) Color.White else Palette.CinematicBg,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -188,7 +189,7 @@ internal fun InstantMediaDetailScreen(
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.width(104.dp).height(150.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                        colors = CardDefaults.cardColors(containerColor = Palette.CardSurfaceElevated),
                     ) {
                         if (!item.posterUrl.isNullOrBlank()) {
                             AsyncImage(
@@ -214,7 +215,7 @@ internal fun InstantMediaDetailScreen(
                         if (item.originalTitle.isNotBlank() && !item.originalTitle.equals(item.title, true)) {
                             Text(
                                 text = item.originalTitle,
-                                color = Color(0xFF94A3B8),
+                                color = Palette.TextDim,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -227,16 +228,16 @@ internal fun InstantMediaDetailScreen(
                             item.rating?.let { score ->
                                 Text(
                                     text = "★ ${String.format(Locale.US, "%.1f", score)}/10",
-                                    color = Color(0xFFFBBF24),
+                                    color = Palette.Gold,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                             }
                             item.releaseYear?.let {
-                                Text("$it", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodySmall)
+                                Text("$it", color = Palette.Text, style = MaterialTheme.typography.bodySmall)
                             }
                             details?.runtimeMinutes?.takeIf { it > 0 }?.let { mins ->
-                                Text("$mins دقيقة", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodySmall)
+                                Text("$mins دقيقة", color = Palette.Text, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -266,11 +267,11 @@ internal fun InstantMediaDetailScreen(
                         .onFocusChanged { playFocused = it.isFocused }
                         .border(
                             width = if (playFocused) 3.dp else 0.dp,
-                            color = if (playFocused) Color(0xFF38BDF8) else Color.Transparent,
+                            color = if (playFocused) Palette.FocusCyan else Color.Transparent,
                             shape = RoundedCornerShape(12.dp),
                         ),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 ) {
                     Text(
                         text = if (isTvSeries) "▶ تشغيل م$selectedSeason ح1" else "▶ مشاهدة فورية",
@@ -296,7 +297,7 @@ internal fun InstantMediaDetailScreen(
                             .onFocusChanged { torrentFocused = it.isFocused }
                             .border(
                                 width = if (torrentFocused) 3.dp else 1.dp,
-                                color = if (torrentFocused) Color(0xFF38BDF8) else Color(0xFF7C3AED),
+                                color = if (torrentFocused) Palette.FocusCyan else Color(0xFF7C3AED),
                                 shape = RoundedCornerShape(12.dp),
                             ),
                         shape = RoundedCornerShape(12.dp),
@@ -347,11 +348,11 @@ internal fun InstantMediaDetailScreen(
                         items(genrePairs, key = { it.first }) { (gid, gName) ->
                             var gFocused by remember { mutableStateOf(false) }
                             Surface(
-                                color = Color(0xFF1E293B),
+                                color = Palette.CardSurfaceElevated,
                                 shape = RoundedCornerShape(999.dp),
                                 border = BorderStroke(
                                     if (gFocused) 2.dp else 1.dp,
-                                    if (gFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                                    if (gFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                                 ),
                                 modifier = Modifier
                                     .onFocusChanged { gFocused = it.isFocused }
@@ -359,7 +360,7 @@ internal fun InstantMediaDetailScreen(
                             ) {
                                 Text(
                                     text = gName,
-                                    color = Color(0xFFCBD5E1),
+                                    color = Palette.Text,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 )
@@ -370,14 +371,14 @@ internal fun InstantMediaDetailScreen(
                 if (isLoading) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-                        color = Color(0xFF38BDF8),
-                        trackColor = Color(0xFF1E293B),
+                        color = Palette.FocusCyan,
+                        trackColor = Palette.CardSurfaceElevated,
                     )
                 }
                 if (item.overview.isNotBlank()) {
                     Text(
                         text = item.overview,
-                        color = Color(0xFFE2E8F0),
+                        color = Palette.Text,
                         style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 22.sp,
                     )
@@ -389,7 +390,7 @@ internal fun InstantMediaDetailScreen(
         val cast = details?.cast.orEmpty()
         if (cast.isNotEmpty()) {
             item {
-                SectionHeader(title = "طاقم العمل", horizontalPad = horizontalPad, accentColor = Color(0xFF38BDF8))
+                SectionHeader(title = "طاقم العمل", horizontalPad = horizontalPad, accentColor = Palette.FocusCyan)
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = horizontalPad),
@@ -403,7 +404,7 @@ internal fun InstantMediaDetailScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
                                     width = if (cFocused) 2.dp else 0.dp,
-                                    color = if (cFocused) Color(0xFF38BDF8) else Color.Transparent,
+                                    color = if (cFocused) Palette.FocusCyan else Color.Transparent,
                                     shape = RoundedCornerShape(10.dp),
                                 )
                                 .onFocusChanged { cFocused = it.isFocused }
@@ -416,8 +417,8 @@ internal fun InstantMediaDetailScreen(
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF1E293B))
-                                    .border(1.dp, Color(0xFF334155), CircleShape),
+                                    .background(Palette.CardSurfaceElevated)
+                                    .border(1.dp, Palette.CardBorderIdle, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (!member.profileUrl.isNullOrBlank()) {
@@ -430,7 +431,7 @@ internal fun InstantMediaDetailScreen(
                                 } else {
                                     Text(
                                         text = member.name.take(1),
-                                        color = Color(0xFF94A3B8),
+                                        color = Palette.TextDim,
                                         fontWeight = FontWeight.Bold,
                                     )
                                 }
@@ -446,7 +447,7 @@ internal fun InstantMediaDetailScreen(
                             if (member.character.isNotBlank()) {
                                 Text(
                                     text = member.character,
-                                    color = Color(0xFF94A3B8),
+                                    color = Palette.TextDim,
                                     fontSize = 10.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -479,10 +480,10 @@ internal fun InstantMediaDetailScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF2563EB),
+                                selectedContainerColor = Palette.Royal,
                                 selectedLabelColor = Color.White,
-                                containerColor = Color(0xFF1E293B),
-                                labelColor = Color(0xFFCBD5E1),
+                                containerColor = Palette.CardSurfaceElevated,
+                                labelColor = Palette.Text,
                             ),
                         )
                     }
@@ -491,7 +492,7 @@ internal fun InstantMediaDetailScreen(
             if (isEpisodesLoading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFF38BDF8), modifier = Modifier.size(28.dp))
+                        CircularProgressIndicator(color = Palette.FocusCyan, modifier = Modifier.size(28.dp))
                     }
                 }
             } else {
@@ -503,13 +504,13 @@ internal fun InstantMediaDetailScreen(
                             .padding(horizontal = horizontalPad)
                             .border(
                                 width = if (epFocused) 2.dp else 1.dp,
-                                color = if (epFocused) Color(0xFF38BDF8) else Color(0xFF263449),
+                                color = if (epFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                                 shape = RoundedCornerShape(12.dp),
                             )
                             .onFocusChanged { epFocused = it.isFocused }
                             .clickable { onPlayEpisode(item, selectedSeason, ep.episodeNumber) },
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+                        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
                     ) {
                         Row(
                             modifier = Modifier.padding(10.dp),
@@ -521,7 +522,7 @@ internal fun InstantMediaDetailScreen(
                                     .width(116.dp)
                                     .height(68.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF0B0D14)),
+                                    .background(Palette.CinematicBg),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (!ep.stillUrl.isNullOrBlank()) {
@@ -532,7 +533,7 @@ internal fun InstantMediaDetailScreen(
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 } else {
-                                    Text("▶", color = Color(0xFF38BDF8), fontSize = 20.sp)
+                                    Text("▶", color = Palette.FocusCyan, fontSize = 20.sp)
                                 }
                             }
                             Column(
@@ -549,12 +550,12 @@ internal fun InstantMediaDetailScreen(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ep.runtimeMinutes?.takeIf { it > 0 }?.let {
-                                        Text("$it دقيقة", color = Color(0xFF94A3B8), style = MaterialTheme.typography.labelSmall)
+                                        Text("$it دقيقة", color = Palette.TextDim, style = MaterialTheme.typography.labelSmall)
                                     }
                                     ep.rating?.let {
                                         Text(
                                             text = "★ ${String.format(Locale.US, "%.1f", it)}",
-                                            color = Color(0xFFFBBF24),
+                                            color = Palette.Gold,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -563,7 +564,7 @@ internal fun InstantMediaDetailScreen(
                                 if (ep.overview.isNotBlank()) {
                                     Text(
                                         text = ep.overview,
-                                        color = Color(0xFFCBD5E1),
+                                        color = Palette.Text,
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
@@ -580,7 +581,7 @@ internal fun InstantMediaDetailScreen(
                                     color = if (epTorrentFocused) Color(0xFF6D28D9) else Color(0xFF4C1D95),
                                     border = BorderStroke(
                                         width = if (epTorrentFocused) 2.dp else 1.dp,
-                                        color = if (epTorrentFocused) Color(0xFF38BDF8) else Color(0xFF7C3AED),
+                                        color = if (epTorrentFocused) Palette.FocusCyan else Color(0xFF7C3AED),
                                     ),
                                 ) {
                                     Text(

@@ -19,7 +19,7 @@ data class ThemeCustomization(
 
 @Serializable
 data class ThemePreferences(
-    val selectedThemeId: String = "cosmic_glass",
+    val selectedThemeId: String = "oled_cinema",
     val oledAccentPreset: String = "oled_cyan",
     val customizations: Map<String, ThemeCustomization> = emptyMap(),
 ) {

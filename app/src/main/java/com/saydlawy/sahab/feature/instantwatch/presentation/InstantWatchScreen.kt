@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -499,7 +500,7 @@ fun InstantWatchScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120)),
+            .background(Palette.CinematicBg),
     ) {
         LazyColumn(
             state = homeListState,
@@ -543,7 +544,7 @@ fun InstantWatchScreen(
             if (isFeedLoading || isGenreLoading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFF38BDF8))
+                        CircularProgressIndicator(color = Palette.FocusCyan)
                     }
                 }
             }
@@ -768,14 +769,14 @@ private fun GateMessageView(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120))
+            .background(Palette.CinematicBg)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF1E293B), RoundedCornerShape(16.dp))
+                .background(Palette.CardSurfaceElevated, RoundedCornerShape(16.dp))
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -788,20 +789,20 @@ private fun GateMessageView(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = body,
-                color = Color(0xFFCBD5E1),
+                color = Palette.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onPrimary,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 ) {
                     Text(primaryLabel, color = Color.White)
                 }
                 if (secondaryLabel != null && onSecondary != null) {
                     TextButton(onClick = onSecondary) {
-                        Text(secondaryLabel, color = Color(0xFF94A3B8))
+                        Text(secondaryLabel, color = Palette.TextDim)
                     }
                 }
             }

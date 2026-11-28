@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.torrent.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,8 +63,8 @@ fun TorrentSettingsPanel(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0F172A),
-        border = BorderStroke(1.dp, Color(0xFF334155)),
+        color = Palette.CinematicBgSecondary,
+        border = BorderStroke(1.dp, Palette.CardBorderIdle),
     ) {
         Column(
             modifier = Modifier
@@ -74,13 +75,13 @@ fun TorrentSettingsPanel(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "مصادر 4K / Blu-ray (تورنت)",
-                    color = Color(0xFF38BDF8),
+                    color = Palette.FocusCyan,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "تشغيل مباشر بدون إعلانات عبر إضافات Stremio مع TorrServer أو Debrid.",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     fontSize = 12.sp,
                 )
             }
@@ -125,13 +126,13 @@ fun TorrentSettingsPanel(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF111827), RoundedCornerShape(12.dp))
+                            .background(Palette.CardSurface, RoundedCornerShape(12.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = "إعدادات TorrServer (مجاني)",
-                            color = Color(0xFFE2E8F0),
+                            color = Palette.Text,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -200,13 +201,13 @@ fun TorrentSettingsPanel(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF111827), RoundedCornerShape(12.dp))
+                            .background(Palette.CardSurface, RoundedCornerShape(12.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = "مفتاح Debrid (Real-Debrid / TorBox)",
-                            color = Color(0xFFE2E8F0),
+                            color = Palette.Text,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -241,13 +242,13 @@ fun TorrentSettingsPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF111827), RoundedCornerShape(12.dp))
+                        .background(Palette.CardSurface, RoundedCornerShape(12.dp))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         text = "إضافات Stremio (لجلب روابط 4K / Blu-ray)",
-                        color = Color(0xFFE2E8F0),
+                        color = Palette.Text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -291,7 +292,7 @@ fun TorrentSettingsPanel(
                     if (settings.addons.isEmpty()) {
                         Text(
                             text = "لا توجد إضافات مضافة بعد. أضف رابط manifest.json لبدء جلب الجودات.",
-                            color = Color(0xFF94A3B8),
+                            color = Palette.TextDim,
                             fontSize = 12.sp,
                         )
                     } else {
@@ -300,8 +301,8 @@ fun TorrentSettingsPanel(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF1E293B),
-                                    border = BorderStroke(1.dp, Color(0xFF334155)),
+                                    color = Palette.CardSurfaceElevated,
+                                    border = BorderStroke(1.dp, Palette.CardBorderIdle),
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -321,7 +322,7 @@ fun TorrentSettingsPanel(
                                             )
                                             Text(
                                                 text = addon.manifestUrl,
-                                                color = Color(0xFF94A3B8),
+                                                color = Palette.TextDim,
                                                 fontSize = 11.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -348,7 +349,7 @@ fun TorrentSettingsPanel(
                 if (!statusMessage.isNullOrBlank()) {
                     Text(
                         text = statusMessage!!,
-                        color = if (statusIsError) Color(0xFFFCA5A5) else Color(0xFF6EE7B7),
+                        color = if (statusIsError) Palette.Danger else Color(0xFF6EE7B7),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
@@ -372,8 +373,8 @@ private fun SettingsToggleRow(
             .onFocusChanged { focused = it.isFocused }
             .clickable { onCheckedChange(!checked) },
         shape = RoundedCornerShape(12.dp),
-        color = if (focused) Color(0xFF1E293B) else Color(0xFF111827),
-        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF38BDF8) else Color(0xFF334155)),
+        color = if (focused) Palette.CardSurfaceElevated else Palette.CardSurface,
+        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Palette.FocusCyan else Palette.CardBorderIdle),
     ) {
         Row(
             modifier = Modifier
@@ -384,7 +385,7 @@ private fun SettingsToggleRow(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(text = title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(text = subtitle, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                Text(text = subtitle, color = Palette.TextDim, fontSize = 11.sp)
             }
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
@@ -407,12 +408,12 @@ private fun DarkTextField(
         visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color.White,
-            unfocusedTextColor = Color(0xFFE2E8F0),
-            focusedBorderColor = Color(0xFF38BDF8),
-            unfocusedBorderColor = Color(0xFF475569),
-            focusedLabelColor = Color(0xFF38BDF8),
-            unfocusedLabelColor = Color(0xFF94A3B8),
-            cursorColor = Color(0xFF38BDF8),
+            unfocusedTextColor = Palette.Text,
+            focusedBorderColor = Palette.FocusCyan,
+            unfocusedBorderColor = Palette.CardBorderIdle,
+            focusedLabelColor = Palette.FocusCyan,
+            unfocusedLabelColor = Palette.TextDim,
+            cursorColor = Palette.FocusCyan,
         ),
         modifier = modifier.fillMaxWidth(),
     )
@@ -431,10 +432,10 @@ private fun SettingsActionChip(
         isDanger && focused -> Color(0xFFB91C1C)
         isDanger -> Color(0xFF7F1D1D)
         selected -> Color(0xFF0284C7)
-        focused -> Color(0xFF334155)
-        else -> Color(0xFF1E293B)
+        focused -> Palette.CardBorderIdle
+        else -> Palette.CardSurfaceElevated
     }
-    val border = if (focused) Color(0xFF38BDF8) else Color(0xFF475569)
+    val border = if (focused) Palette.FocusCyan else Palette.CardBorderIdle
     Surface(
         modifier = Modifier
             .onFocusChanged { focused = it.isFocused }

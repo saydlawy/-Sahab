@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +49,7 @@ fun SearchResultsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120))
+            .background(Palette.CinematicBg)
             .padding(horizontal = horizontalPad, vertical = 14.dp),
     ) {
         Row(
@@ -58,13 +59,13 @@ fun SearchResultsScreen(
         ) {
             var backFocused by remember { mutableStateOf(false) }
             Surface(
-                color = if (backFocused) Color(0xFF2563EB) else Color(0xFF1E293B),
+                color = if (backFocused) Palette.Royal else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 44.dp)
                     .border(
                         width = if (backFocused) 2.dp else 1.dp,
-                        color = if (backFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                        color = if (backFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                         shape = RoundedCornerShape(10.dp),
                     )
                     .onFocusChanged { backFocused = it.isFocused }
@@ -95,7 +96,7 @@ fun SearchResultsScreen(
                 Text(
                     text = "اختر العمل المطلوب لـ: $query",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -107,7 +108,7 @@ fun SearchResultsScreen(
         if (people.isNotEmpty()) {
             Text(
                 text = "ممثلون ومخرجون (${people.size}) — اضغط لفتح كل الأعمال",
-                color = Color(0xFF38BDF8),
+                color = Palette.FocusCyan,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -119,13 +120,13 @@ fun SearchResultsScreen(
                 items(people, key = { it.first }) { (personId, personName) ->
                     var pFocused by remember { mutableStateOf(false) }
                     Surface(
-                        color = if (pFocused) Color(0xFF2563EB) else Color(0xFF1E293B),
+                        color = if (pFocused) Palette.Royal else Palette.CardSurfaceElevated,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 40.dp)
                             .border(
                                 width = if (pFocused) 2.dp else 1.dp,
-                                color = if (pFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                                color = if (pFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                                 shape = RoundedCornerShape(10.dp),
                             )
                             .onFocusChanged { pFocused = it.isFocused }
@@ -153,7 +154,7 @@ fun SearchResultsScreen(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "لا توجد نتائج مطابقة لـ \"$query\"",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -184,13 +185,13 @@ private fun SearchResultCard(
             .scale(if (isFocused) 1.02f else 1f)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color(0xFF38BDF8) else Color(0xFF263449),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(14.dp),
             )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF162033)),
+        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
     ) {
         Row(
             modifier = Modifier
@@ -204,7 +205,7 @@ private fun SearchResultCard(
                     .width(74.dp)
                     .height(108.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF0F172A)),
+                    .background(Palette.CinematicBgSecondary),
             ) {
                 if (!item.posterUrl.isNullOrBlank()) {
                     AsyncImage(
@@ -238,7 +239,7 @@ private fun SearchResultCard(
                     ) {
                         Text(
                             text = if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم",
-                            color = if (item.mediaType == InstantMediaType.TV) Color.White else Color(0xFF0B1120),
+                            color = if (item.mediaType == InstantMediaType.TV) Color.White else Palette.CinematicBg,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -247,7 +248,7 @@ private fun SearchResultCard(
                     item.rating?.let { score ->
                         Text(
                             text = "★ ${String.format(Locale.US, "%.1f", score)}",
-                            color = Color(0xFFFBBF24),
+                            color = Palette.Gold,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -255,14 +256,14 @@ private fun SearchResultCard(
                     item.releaseYear?.let { year ->
                         Text(
                             text = "$year",
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             fontSize = 11.sp,
                         )
                     }
                     if (!genreLabel.isNullOrBlank()) {
                         Text(
                             text = "• $genreLabel",
-                            color = Color(0xFF38BDF8),
+                            color = Palette.FocusCyan,
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -272,7 +273,7 @@ private fun SearchResultCard(
                 if (item.overview.isNotBlank()) {
                     Text(
                         text = item.overview,
-                        color = Color(0xFFCBD5E1),
+                        color = Palette.Text,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

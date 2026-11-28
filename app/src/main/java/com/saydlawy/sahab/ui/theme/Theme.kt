@@ -54,19 +54,7 @@ private fun colorMapForTheme(themeId: String, oledAccentPreset: String = "oled_c
         "OsdOnSurface" to Color(0xFFE7DEFA), "OsdOnSurfaceVariant" to Color(0xFFCFC2D7),
         "OsdOutline" to Color(0xFF988CA0), "OsdOutlineVariant" to Color(0xFF4C4354),
     )
-    when (themeId) {
-        "cosmic_glass_pro" -> {
-            cosmic["Glass"] = Color(0x9912122D)
-            cosmic["GlassStrong"] = Color(0xCC12122D)
-            cosmic["GlassBorder"] = Color(0x26FFFFFF)
-        }
-        "oled_cinema" -> applyOledCinemaTokens(cosmic, oledAccentPreset)
-        "dynamic_bento" -> {
-            cosmic["Glass"] = Color.White.copy(alpha = 0.12f)
-            cosmic["GlassStrong"] = Color.White.copy(alpha = 0.12f)
-            cosmic["GlassBorder"] = Color.White.copy(alpha = 0.18f)
-        }
-    }
+    applyOledCinemaTokens(cosmic, oledAccentPreset)
     return cosmic
 }
 
@@ -100,7 +88,7 @@ private fun resolvedColors(settings: ThemePreferences): Map<String, Color> {
 
 /** Dynamic palette backed by persisted theme state; every screen observes the same tokens. */
 object Palette {
-    private var colors by mutableStateOf(colorMapForTheme("cosmic_glass"))
+    private var colors by mutableStateOf(colorMapForTheme("oled_cinema"))
     internal fun install(resolved: Map<String, Color>) { colors = resolved }
     internal fun install(settings: ThemePreferences) { colors = resolvedColors(settings) }
     fun color(token: String): Color = colors[token] ?: Color.Magenta
@@ -276,7 +264,7 @@ fun SahabTheme(
     }
 }
 
-val LocalSahabColors = compositionLocalOf { colorMapForTheme("cosmic_glass") }
+val LocalSahabColors = compositionLocalOf { colorMapForTheme("oled_cinema") }
 val LocalThemePreferences = compositionLocalOf { ThemePreferences() }
 val LocalThemeCustomization = compositionLocalOf { ThemeCustomization() }
 

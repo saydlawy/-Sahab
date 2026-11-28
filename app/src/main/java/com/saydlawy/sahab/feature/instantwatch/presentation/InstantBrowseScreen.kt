@@ -1,5 +1,6 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.ui.theme.Palette
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,26 +134,26 @@ internal fun InstantBrowseScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120)),
+            .background(Palette.CinematicBg),
     ) {
         // Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0F172A))
+                .background(Palette.CinematicBgSecondary)
                 .padding(horizontal = horizontalPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             var backFocused by remember { mutableStateOf(false) }
             Surface(
-                color = if (backFocused) Color(0xFF2563EB) else Color(0xFF1E293B),
+                color = if (backFocused) Palette.Royal else Palette.CardSurfaceElevated,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 44.dp)
                     .border(
                         width = if (backFocused) 2.dp else 1.dp,
-                        color = if (backFocused) Color(0xFF38BDF8) else Color(0xFF334155),
+                        color = if (backFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                         shape = RoundedCornerShape(10.dp),
                     )
                     .onFocusChanged { backFocused = it.isFocused }
@@ -178,7 +179,7 @@ internal fun InstantBrowseScreen(
                 )
                 Text(
                     text = "${filteredItems.size} عمل",
-                    color = Color(0xFF94A3B8),
+                    color = Palette.TextDim,
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -189,7 +190,7 @@ internal fun InstantBrowseScreen(
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0F172A))
+                    .background(Palette.CinematicBgSecondary)
                     .padding(bottom = 10.dp),
                 contentPadding = PaddingValues(horizontal = horizontalPad),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -202,10 +203,10 @@ internal fun InstantBrowseScreen(
                             onClick = { typeTab = tab },
                             label = { Text(tab.label, fontWeight = if (typeTab == tab) FontWeight.Bold else FontWeight.Normal) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF2563EB),
+                                selectedContainerColor = Palette.Royal,
                                 selectedLabelColor = Color.White,
-                                containerColor = Color(0xFF1E293B),
-                                labelColor = Color(0xFFCBD5E1),
+                                containerColor = Palette.CardSurfaceElevated,
+                                labelColor = Palette.Text,
                             ),
                         )
                     }
@@ -218,10 +219,10 @@ internal fun InstantBrowseScreen(
                             onClick = { sortOption = opt },
                             label = { Text(opt.label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFFBBF24),
-                                selectedLabelColor = Color(0xFF0B1120),
-                                containerColor = Color(0xFF1E293B),
-                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = Palette.Gold,
+                                selectedLabelColor = Palette.CinematicBg,
+                                containerColor = Palette.CardSurfaceElevated,
+                                labelColor = Palette.Text,
                             ),
                         )
                     }
@@ -231,7 +232,7 @@ internal fun InstantBrowseScreen(
 
         if (isLoading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF38BDF8))
+                CircularProgressIndicator(color = Palette.FocusCyan)
             }
         } else {
             LazyVerticalGrid(
@@ -248,7 +249,7 @@ internal fun InstantBrowseScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF162033))
+                                .background(Palette.CardSurface)
                                 .padding(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -257,8 +258,8 @@ internal fun InstantBrowseScreen(
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF0F172A))
-                                    .border(1.dp, Color(0xFF38BDF8), CircleShape),
+                                    .background(Palette.CinematicBgSecondary)
+                                    .border(1.dp, Palette.FocusCyan, CircleShape),
                             ) {
                                 if (!p.profileUrl.isNullOrBlank()) {
                                     AsyncImage(model = p.profileUrl, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -267,7 +268,7 @@ internal fun InstantBrowseScreen(
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(p.name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 if (p.biography.isNotBlank()) {
-                                    Text(p.biography, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                    Text(p.biography, color = Palette.Text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -279,12 +280,12 @@ internal fun InstantBrowseScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             text = c.overview,
-                            color = Color(0xFFCBD5E1),
+                            color = Palette.Text,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF162033))
+                                .background(Palette.CardSurface)
                                 .padding(12.dp),
                         )
                     }
