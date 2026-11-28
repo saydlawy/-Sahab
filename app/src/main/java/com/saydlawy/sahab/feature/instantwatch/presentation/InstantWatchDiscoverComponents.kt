@@ -239,20 +239,7 @@ internal fun MediaPosterCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Surface(
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "التفاصيل والمشاهدة",
-                        color = Color(0xFF38BDF8),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(vertical = 5.dp, horizontal = 8.dp),
-                        maxLines = 1,
-                    )
-                }
+
             }
         }
     }
@@ -353,7 +340,7 @@ internal fun InstantWatchTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0F172A))
+            .background(Color(0xFF05070C))
             .padding(horizontal = horizontalPad, vertical = if (isTv || isLandscape) 8.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isTv || isLandscape) 8.dp else 10.dp),
     ) {
@@ -372,15 +359,7 @@ internal fun InstantWatchTopBar(
                     style = if (isLandscape && !isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
-                Surface(color = Color(0xFF064E3B), shape = RoundedCornerShape(999.dp)) {
-                    Text(
-                        text = "متصل",
-                        color = Color(0xFF34D399),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
+
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onRefresh) { Text("تحديث", color = Color(0xFF94A3B8)) }

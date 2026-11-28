@@ -69,13 +69,21 @@ fun TorrentSourcesSheet(
 ) {
     BackHandler(onBack = onDismiss)
 
+    var selectedAddon by remember(streams) { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(QualityFilter.ALL) }
-    val filtered = remember(streams, selectedFilter) {
+    val addonNames = remember(streams) {
+        streams.map { it.addonName.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    val addonScoped = remember(streams, selectedAddon) {
+        if (selectedAddon == null) streams
+        else streams.filter { it.addonName.trim() == selectedAddon }
+    }
+    val filtered = remember(addonScoped, selectedFilter) {
         when (selectedFilter) {
-            QualityFilter.ALL -> streams
-            QualityFilter.INSTANT -> streams.filter { it.isInstantCached }
-            QualityFilter.UHD_4K -> streams.filter { it.resolutionRank >= 4 }
-            QualityFilter.FHD_1080 -> streams.filter { it.resolutionRank == 3 }
+            QualityFilter.ALL -> addonScoped
+            QualityFilter.INSTANT -> addonScoped.filter { it.isInstantCached }
+            QualityFilter.UHD_4K -> addonScoped.filter { it.resolutionRank >= 4 }
+            QualityFilter.FHD_1080 -> addonScoped.filter { it.resolutionRank == 3 }
         }
     }
 
@@ -89,7 +97,7 @@ fun TorrentSourcesSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xCC020617))
+            .background(Color(0xE605070C))
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
@@ -100,8 +108,8 @@ fun TorrentSourcesSheet(
                 .fillMaxHeight(0.86f)
                 .clickable(enabled = false, onClick = {}),
             shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF0F172A),
-            border = BorderStroke(1.dp, Color(0xFF334155)),
+            color = Color(0xFF0B0D14),
+            border = BorderStroke(1.dp, Color(0xFF1E2433)),
         ) {
             Column(
                 modifier = Modifier
@@ -145,13 +153,33 @@ fun TorrentSourcesSheet(
                     }
                 }
 
+                if (addonNames.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item(key = "addon_all") {
+                            FocusableChip(
+                                label = "الكل (${streams.size})",
+                                selected = selectedAddon == null,
+                                onClick = { selectedAddon = null },
+                            )
+                        }
+                        items(addonNames, key = { it }) { addon ->
+                            val count = streams.count { it.addonName.trim() == addon }
+                            FocusableChip(
+                                label = "$addon ($count)",
+                                selected = selectedAddon == addon,
+                                onClick = { selectedAddon = addon },
+                            )
+                        }
+                    }
+                }
+
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(QualityFilter.entries) { filter ->
                         val count = when (filter) {
-                            QualityFilter.ALL -> streams.size
-                            QualityFilter.INSTANT -> streams.count { it.isInstantCached }
-                            QualityFilter.UHD_4K -> streams.count { it.resolutionRank >= 4 }
-                            QualityFilter.FHD_1080 -> streams.count { it.resolutionRank == 3 }
+                            QualityFilter.ALL -> addonScoped.size
+                            QualityFilter.INSTANT -> addonScoped.count { it.isInstantCached }
+                            QualityFilter.UHD_4K -> addonScoped.count { it.resolutionRank >= 4 }
+                            QualityFilter.FHD_1080 -> addonScoped.count { it.resolutionRank == 3 }
                         }
                         FocusableChip(
                             label = "${filter.labelAr} ($count)",

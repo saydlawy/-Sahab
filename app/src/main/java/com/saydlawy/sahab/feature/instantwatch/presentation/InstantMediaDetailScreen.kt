@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.saydlawy.sahab.feature.instantwatch.data.*
+import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
+import com.saydlawy.sahab.feature.torrent.presentation.InlineTorrentSourcesSection
 import java.util.Locale
 
 @Composable
@@ -46,6 +48,14 @@ internal fun InstantMediaDetailScreen(
     onSelectPerson: (Int, String) -> Unit = { _, _ -> },
     onSelectGenre: (Int, String) -> Unit = { _, _ -> },
     onBrowseTorrentSources: ((InstantMediaItem, Int?, Int?) -> Unit)? = null,
+    showInlineTorrentSources: Boolean = false,
+    torrentHeaderLabel: String = "مصادر 4K / Blu-ray",
+    torrentStreams: List<TorrentStreamCandidate> = emptyList(),
+    isTorrentLoading: Boolean = false,
+    resolvingTorrentId: String? = null,
+    torrentError: String? = null,
+    onSelectTorrentStream: (TorrentStreamCandidate) -> Unit = {},
+    onRetryTorrentSources: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,7 +72,6 @@ internal fun InstantMediaDetailScreen(
     var selectedSeason by remember(initialItem.contentKey) { mutableStateOf(1) }
     var episodes by remember(initialItem.contentKey) { mutableStateOf<List<InstantEpisodeSummary>>(emptyList()) }
     var isEpisodesLoading by remember(initialItem.contentKey) { mutableStateOf(false) }
-    var copiedHint by remember { mutableStateOf(false) }
     val playFocus = remember { FocusRequester() }
     var playFocused by remember { mutableStateOf(false) }
     // Start with D-pad focus on the primary action instead of the navigation rail.
@@ -104,7 +113,7 @@ internal fun InstantMediaDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (isWide) 240.dp else 220.dp)
-                    .background(Color(0xFF0F172A)),
+                    .background(Color(0xFF0B0D14)),
             ) {
                 val bgUrl = details?.backdropUrl ?: item.posterUrl
                 if (!bgUrl.isNullOrBlank()) {
@@ -301,21 +310,23 @@ internal fun InstantMediaDetailScreen(
                         )
                     }
                 }
-                OutlinedButton(
-                    onClick = {
-                        val copyVal = item.imdbId ?: item.tmdbId.toString()
-                        clipboard.setText(AnnotatedString(copyVal))
-                        copiedHint = true
-                    },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF334155)),
-                ) {
-                    Text(
-                        text = if (copiedHint) "تم النسخ ✓" else "نسخ ID",
-                        color = Color(0xFFE2E8F0),
-                    )
-                }
+
+            }
+        }
+
+        // 2b. Inline Torrent / Stremio Sources (TV-friendly, no popup)
+        if (showInlineTorrentSources) {
+            item(key = "inline_torrent_sources") {
+                InlineTorrentSourcesSection(
+                    headerLabel = torrentHeaderLabel,
+                    streams = torrentStreams,
+                    isLoading = isTorrentLoading,
+                    resolvingId = resolvingTorrentId,
+                    errorMessage = torrentError,
+                    onSelect = onSelectTorrentStream,
+                    onRetry = onRetryTorrentSources,
+                    horizontalPad = horizontalPad,
+                )
             }
         }
 
@@ -510,7 +521,7 @@ internal fun InstantMediaDetailScreen(
                                     .width(116.dp)
                                     .height(68.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF0F172A)),
+                                    .background(Color(0xFF0B0D14)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (!ep.stillUrl.isNullOrBlank()) {

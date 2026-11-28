@@ -17,6 +17,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 @Serializable
 private data class StremioStreamResponse(
@@ -72,8 +73,16 @@ private data class StremioManifestDto(
 )
 
 class StremioAddonClient(
+    @Suppress("UNUSED_PARAMETER")
     private val client: OkHttpClient,
 ) {
+    private val addonHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(4500, TimeUnit.MILLISECONDS)
+        .retryOnConnectionFailure(false)
+        .build()
+
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -332,13 +341,14 @@ class StremioAddonClient(
                         val items = resp.metas.mapNotNull { meta ->
                             val metaId = meta.id?.trim().orEmpty()
                             val title = meta.name?.trim().orEmpty()
-                            if (metaId.isBlank() || title.isBlank()) return@mapNotNull null
+                            val poster = meta.poster?.trim()?.takeIf { it.startsWith("http") }
+                            if (metaId.isBlank() || title.isBlank() || poster == null) return@mapNotNull null
                             val year = meta.releaseInfo?.trim()?.take(4)?.takeIf { it.all(Char::isDigit) }
                             AddonCatalogItem(
                                 id = metaId,
                                 type = meta.type?.trim()?.lowercase().orEmpty().ifBlank { req.catType },
                                 title = title,
-                                posterUrl = meta.poster?.trim()?.takeIf { it.startsWith("http") },
+                                posterUrl = poster,
                                 releaseYear = year,
                                 rating = meta.imdbRating?.toDoubleOrNull(),
                                 addonName = addonLabel,
@@ -376,7 +386,7 @@ class StremioAddonClient(
             .header("Accept", "application/json")
             .header("User-Agent", "SahabPlayer/1.0")
             .build()
-        client.newCall(req).execute().use { resp ->
+        addonHttpClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) null else resp.body?.string()
         }
     }.getOrNull()

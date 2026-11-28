@@ -33,7 +33,6 @@ import com.saydlawy.sahab.feature.instantwatch.domain.ResolvedPlaybackSource
 import com.saydlawy.sahab.feature.instantwatch.player.ActivePlaybackSession
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
-import com.saydlawy.sahab.feature.torrent.presentation.TorrentSourcesSheet
 import com.saydlawy.sahab.feature.instantwatch.local.InstantCustomWatchlist
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import kotlinx.coroutines.async
@@ -402,79 +401,82 @@ fun InstantWatchScreen(
                 }
             }
 
-            Box(modifier = modifier.fillMaxSize()) {
-                InstantMediaDetailScreen(
-                    initialItem = r.item,
-                    tmdbRepository = sessionManager.tmdbRepository,
-                    onPlayMovie = { startPlayback(it) },
-                    onPlayEpisode = { series, season, ep -> startPlayback(series, season, ep) },
-                    onSelectSimilar = { navigateTo(InstantWatchRoute.Details(it))},
-                    onSelectPerson = { pid, pname ->
-                        navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(pid, pname)))
-                    },
-                    onSelectGenre = { gid, gname ->
-                        val matched = TmdbCatalog.featuredGenres.firstOrNull { it.movieGenreId == gid || it.tvGenreId == gid }
-                            ?: InstantGenreTile("g_$gid", gname, gid, gid, 0xFF2563EB)
-                        navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(matched)))
-                    },
-                    onBrowseTorrentSources = if (torrentSettings.enabled) {
-                        { item, season, ep -> loadTorrentSources(item, season, ep) }
-                    } else null,
-                    onBack = { navigateBack() },
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-                val activeTarget = torrentTarget
-                if (activeTarget != null) {
-                    val (tItem, tSeason, tEp) = activeTarget
-                    val sheetTitle = if (tSeason != null && tEp != null) {
-                        "${tItem.title} • م$tSeason ح$tEp"
-                    } else {
-                        tItem.title
-                    }
-                    TorrentSourcesSheet(
-                        title = sheetTitle,
-                        streams = torrentStreams,
-                        isLoading = isTorrentLoading,
-                        resolvingId = resolvingTorrentId,
-                        errorMessage = torrentError,
-                        onSelect = { candidate ->
-                            resolvingTorrentId = candidate.id
-                            torrentError = null
-                            scope.launch {
-                                when (val res = sessionManager.torrentBridge.resolveForPlayback(candidate)) {
-                                    is TorrentResolutionResult.Ready -> {
-                                        resolvingTorrentId = null
-                                        sessionManager.startSession(
-                                            ActivePlaybackSession(
-                                                item = tItem,
-                                                seasonNumber = tSeason,
-                                                episodeNumber = tEp,
-                                                source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
-                                                resumePositionMs = 0L,
-                                                headers = res.headers,
-                                                torrServerHashToCleanup = res.torrServerHashToCleanup,
-                                                releaseHint = candidate.rawTitle,
-                                            ),
-                                        )
-                                    }
-                                    is TorrentResolutionResult.Error -> {
-                                        resolvingTorrentId = null
-                                        torrentError = res.message
-                                    }
-                                }
-                            }
-                        },
-                        onRetry = { loadTorrentSources(tItem, tSeason, tEp, forceRefresh = true) },
-                        onDismiss = {
-                            if (resolvingTorrentId == null) {
-                                torrentTarget = null
-                                torrentError = null
-                            }
-                        },
-                    )
-                }
+            val activeTarget = torrentTarget?.takeIf { it.first.contentKey == r.item.contentKey }
+            val inlineHeader = if (activeTarget != null) {
+                val (_, tSeason, tEp) = activeTarget
+                if (tSeason != null && tEp != null) "مصادر 4K • م$tSeason ح$tEp" else "مصادر 4K / Blu-ray"
+            } else {
+                "مصادر 4K / Blu-ray"
             }
+
+            InstantMediaDetailScreen(
+                initialItem = r.item,
+                tmdbRepository = sessionManager.tmdbRepository,
+                onPlayMovie = { startPlayback(it) },
+                onPlayEpisode = { series, season, ep -> startPlayback(series, season, ep) },
+                onSelectSimilar = {
+                    torrentTarget = null
+                    torrentError = null
+                    navigateTo(InstantWatchRoute.Details(it))
+                },
+                onSelectPerson = { pid, pname ->
+                    navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(pid, pname)))
+                },
+                onSelectGenre = { gid, gname ->
+                    val matched = TmdbCatalog.featuredGenres.firstOrNull { it.movieGenreId == gid || it.tvGenreId == gid }
+                        ?: InstantGenreTile("g_$gid", gname, gid, gid, 0xFF2563EB)
+                    navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(matched)))
+                },
+                onBrowseTorrentSources = if (torrentSettings.enabled) {
+                    { item, season, ep -> loadTorrentSources(item, season, ep) }
+                } else null,
+                showInlineTorrentSources = activeTarget != null,
+                torrentHeaderLabel = inlineHeader,
+                torrentStreams = torrentStreams,
+                isTorrentLoading = isTorrentLoading,
+                resolvingTorrentId = resolvingTorrentId,
+                torrentError = torrentError,
+                onSelectTorrentStream = { candidate ->
+                    val target = activeTarget ?: return@InstantMediaDetailScreen
+                    val (tItem, tSeason, tEp) = target
+                    resolvingTorrentId = candidate.id
+                    torrentError = null
+                    scope.launch {
+                        when (val res = sessionManager.torrentBridge.resolveForPlayback(candidate)) {
+                            is TorrentResolutionResult.Ready -> {
+                                resolvingTorrentId = null
+                                sessionManager.startSession(
+                                    ActivePlaybackSession(
+                                        item = tItem,
+                                        seasonNumber = tSeason,
+                                        episodeNumber = tEp,
+                                        source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
+                                        resumePositionMs = 0L,
+                                        headers = res.headers,
+                                        torrServerHashToCleanup = res.torrServerHashToCleanup,
+                                        releaseHint = candidate.rawTitle,
+                                    ),
+                                )
+                            }
+                            is TorrentResolutionResult.Error -> {
+                                resolvingTorrentId = null
+                                torrentError = res.message
+                            }
+                        }
+                    }
+                },
+                onRetryTorrentSources = {
+                    val target = activeTarget ?: return@InstantMediaDetailScreen
+                    loadTorrentSources(target.first, target.second, target.third, forceRefresh = true)
+                },
+                onBack = {
+                    torrentTarget = null
+                    torrentError = null
+                    resolvingTorrentId = null
+                    navigateBack()
+                },
+                modifier = modifier.fillMaxSize(),
+            )
             return
         }
         is InstantWatchRoute.Browse -> {

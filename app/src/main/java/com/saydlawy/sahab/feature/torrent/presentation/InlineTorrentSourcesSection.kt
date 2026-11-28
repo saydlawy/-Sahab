@@ -1,0 +1,376 @@
+package com.saydlawy.sahab.feature.torrent.presentation
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
+import java.util.Locale
+
+private enum class InlineQualityFilter(val labelAr: String) {
+    ALL("الكل"),
+    INSTANT("فوري ⚡"),
+    UHD_4K("4K"),
+    FHD_1080("1080p"),
+}
+
+@Composable
+fun InlineTorrentSourcesSection(
+    headerLabel: String,
+    streams: List<TorrentStreamCandidate>,
+    isLoading: Boolean,
+    resolvingId: String?,
+    errorMessage: String?,
+    onSelect: (TorrentStreamCandidate) -> Unit,
+    onRetry: () -> Unit,
+    horizontalPad: Dp,
+    modifier: Modifier = Modifier,
+) {
+    var selectedAddon by remember(streams) { mutableStateOf<String?>(null) }
+    var selectedFilter by remember { mutableStateOf(InlineQualityFilter.ALL) }
+
+    val addonNames = remember(streams) {
+        streams.map { it.addonName.trim() }.filter { it.isNotBlank() }.distinct()
+    }
+    val addonScoped = remember(streams, selectedAddon) {
+        if (selectedAddon == null) streams
+        else streams.filter { it.addonName.trim() == selectedAddon }
+    }
+    val filtered = remember(addonScoped, selectedFilter) {
+        when (selectedFilter) {
+            InlineQualityFilter.ALL -> addonScoped
+            InlineQualityFilter.INSTANT -> addonScoped.filter { it.isInstantCached || it.isDirectHttp }
+            InlineQualityFilter.UHD_4K -> addonScoped.filter { it.resolutionRank >= 4 }
+            InlineQualityFilter.FHD_1080 -> addonScoped.filter { it.resolutionRank == 3 }
+        }
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPad),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF0B0D14),
+        border = BorderStroke(1.dp, Color(0xFF1E2433)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = headerLabel,
+                    color = Color(0xFF38BDF8),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!isLoading) {
+                    InlineChip(
+                        label = "تحديث ↻",
+                        selected = false,
+                        onClick = onRetry,
+                    )
+                }
+            }
+
+            if (addonNames.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "addon_all") {
+                        InlineChip(
+                            label = "الكل (${streams.size})",
+                            selected = selectedAddon == null,
+                            onClick = { selectedAddon = null },
+                        )
+                    }
+                    items(addonNames, key = { it }) { addon ->
+                        val count = streams.count { it.addonName.trim() == addon }
+                        InlineChip(
+                            label = "$addon ($count)",
+                            selected = selectedAddon == addon,
+                            onClick = { selectedAddon = addon },
+                        )
+                    }
+                }
+            }
+
+            if (streams.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(InlineQualityFilter.entries) { filter ->
+                        val count = when (filter) {
+                            InlineQualityFilter.ALL -> addonScoped.size
+                            InlineQualityFilter.INSTANT -> addonScoped.count { it.isInstantCached || it.isDirectHttp }
+                            InlineQualityFilter.UHD_4K -> addonScoped.count { it.resolutionRank >= 4 }
+                            InlineQualityFilter.FHD_1080 -> addonScoped.count { it.resolutionRank == 3 }
+                        }
+                        InlineChip(
+                            label = "${filter.labelAr} ($count)",
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                        )
+                    }
+                }
+            }
+
+            if (!errorMessage.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x26EF4444))
+                        .border(1.dp, Color(0xFFEF4444), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = errorMessage,
+                        color = Color(0xFFFCA5A5),
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InlineChip(
+                        label = "إعادة المحاولة",
+                        selected = false,
+                        onClick = onRetry,
+                    )
+                }
+            }
+
+            when {
+                isLoading -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color(0xFF38BDF8),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = "جاري جلب المصادر من الإضافات...",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                filtered.isEmpty() -> {
+                    Text(
+                        text = "لا توجد مصادر مطابقة لهذا الفلتر.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+                else -> {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(filtered, key = { it.id }) { candidate ->
+                            InlineStreamCard(
+                                candidate = candidate,
+                                isResolving = resolvingId == candidate.id,
+                                onClick = { onSelect(candidate) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineStreamCard(
+    candidate: TorrentStreamCandidate,
+    isResolving: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) Color(0xFF38BDF8) else Color(0xFF1E2433)
+    val bgColor = if (focused) Color(0xFF151C2C) else Color(0xFF101420)
+
+    Surface(
+        modifier = Modifier
+            .width(256.dp)
+            .height(118.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = !isResolving, onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = BorderStroke(if (focused) 2.dp else 1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (candidate.isInstantCached || candidate.isDirectHttp) {
+                    SourceBadge(text = "⚡ فوري", bg = Color(0xFF064E3B), fg = Color(0xFF34D399))
+                }
+                if (candidate.resolution.isNotBlank()) {
+                    SourceBadge(text = candidate.resolution, bg = Color(0xFF1E3A8A), fg = Color(0xFF93C5FD))
+                }
+                if (candidate.hdrTag.isNotBlank()) {
+                    SourceBadge(text = candidate.hdrTag, bg = Color(0xFF4C1D95), fg = Color(0xFFD8B4FE))
+                }
+                candidate.sizeGb?.let { gb ->
+                    SourceBadge(
+                        text = String.format(Locale.US, "%.1f GB", gb),
+                        bg = Color(0xFF1E293B),
+                        fg = Color(0xFFCBD5E1),
+                    )
+                }
+            }
+
+            Text(
+                text = candidate.rawTitle.ifBlank { candidate.addonName },
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = candidate.addonName,
+                    color = Color(0xFF38BDF8),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isResolving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = Color(0xFF38BDF8),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    candidate.seeders?.let { seeds ->
+                        Text(
+                            text = "🌱 $seeds",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceBadge(text: String, bg: Color, fg: Color) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = bg,
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun InlineChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        selected -> Color(0xFF1D4ED8)
+        focused -> Color(0xFF1E293B)
+        else -> Color(0xFF121622)
+    }
+    val border = when {
+        focused -> Color(0xFF38BDF8)
+        selected -> Color(0xFF60A5FA)
+        else -> Color(0xFF1E2433)
+    }
+    Surface(
+        modifier = Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = bg,
+        border = BorderStroke(if (focused) 2.dp else 1.dp, border),
+    ) {
+        Text(
+            text = label,
+            color = if (selected || focused) Color.White else Color(0xFFCBD5E1),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
