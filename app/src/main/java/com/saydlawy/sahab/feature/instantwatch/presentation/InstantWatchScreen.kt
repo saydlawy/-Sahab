@@ -35,6 +35,9 @@ import com.saydlawy.sahab.feature.instantwatch.player.ActivePlaybackSession
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
 import com.saydlawy.sahab.feature.instantwatch.local.InstantCustomWatchlist
+import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchlistEntry
+import com.saydlawy.sahab.feature.instantwatch.player.EmbedServerProbeResult
+import com.saydlawy.sahab.feature.instantwatch.player.SniffedQualityOption
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -63,6 +66,11 @@ fun InstantWatchScreen(
     val settings by sessionManager.preferences.settings.collectAsState()
     val customWatchlists by sessionManager.preferences.customWatchlists.collectAsState()
     var showCreateWatchlistDialog by remember { mutableStateOf(false) }
+    var watchlistDialogItem by remember { mutableStateOf<InstantMediaItem?>(null) }
+    val embedServers by sessionManager.preferences.embedServers.collectAsState()
+    var embedProbeResults by remember { mutableStateOf<List<EmbedServerProbeResult>>(emptyList()) }
+    var isEmbedProbing by remember { mutableStateOf(false) }
+    var embedProbeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val torrentSettings by sessionManager.torrentBridge.settings.collectAsState()
     var torrentTarget by remember { mutableStateOf<Triple<InstantMediaItem, Int?, Int?>?>(null) }
     var torrentStreams by remember { mutableStateOf<List<TorrentStreamCandidate>>(emptyList()) }
@@ -433,19 +441,80 @@ fun InstantWatchScreen(
                 }
             }
 
+            fun loadEmbedSources(
+                item: InstantMediaItem,
+                season: Int?,
+                episode: Int?,
+            ) {
+                embedProbeJob?.cancel()
+                val enabledServers = embedServers.filter { it.enabled }
+                if (enabledServers.isEmpty()) {
+                    embedProbeResults = emptyList()
+                    isEmbedProbing = false
+                    return
+                }
+                val isTvItem = item.mediaType == InstantMediaType.TV
+                val initialList = enabledServers.mapNotNull { srv ->
+                    val url = srv.buildUrl(
+                        isTv = isTvItem,
+                        tmdbId = item.tmdbId,
+                        imdbId = item.imdbId,
+                        season = season,
+                        episode = episode,
+                        title = item.title,
+                    ) ?: return@mapNotNull null
+                    EmbedServerProbeResult(
+                        serverId = srv.id,
+                        serverName = srv.name,
+                        embedUrl = url,
+                        isProbing = true,
+                        statusNote = "جاري الاصطياد في الخلفية...",
+                    )
+                }
+                embedProbeResults = initialList
+                if (initialList.isEmpty()) {
+                    isEmbedProbing = false
+                    return
+                }
+                isEmbedProbing = true
+                embedProbeJob = scope.launch {
+                    val serverMap = enabledServers.associateBy { it.id }
+                    initialList.forEach { initial ->
+                        val srv = serverMap[initial.serverId] ?: return@forEach
+                        val probed = sessionManager.backgroundEmbedSniffer.probeServer(
+                            server = srv,
+                            embedUrl = initial.embedUrl,
+                        )
+                        embedProbeResults = embedProbeResults.map {
+                            if (it.serverId == probed.serverId) probed else it
+                        }
+                    }
+                    isEmbedProbing = false
+                }
+            }
+
+            fun openUnifiedSources(
+                item: InstantMediaItem,
+                season: Int?,
+                episode: Int?,
+            ) {
+                loadEmbedSources(item, season, episode)
+                loadTorrentSources(item, season, episode)
+            }
+
             val activeTarget = torrentTarget?.takeIf { it.first.contentKey == r.item.contentKey }
             val inlineHeader = if (activeTarget != null) {
                 val (_, tSeason, tEp) = activeTarget
-                if (tSeason != null && tEp != null) "مصادر 4K • م$tSeason ح$tEp" else "مصادر 4K / Blu-ray"
+                if (tSeason != null && tEp != null) "م$tSeason ح$tEp" else r.item.title
             } else {
-                "مصادر 4K / Blu-ray"
+                r.item.title
             }
 
             InstantMediaDetailScreen(
                 initialItem = r.item,
                 tmdbRepository = sessionManager.tmdbRepository,
-                onPlayMovie = { startPlayback(it) },
-                onPlayEpisode = { series, season, ep -> startPlayback(series, season, ep) },
+                onPlayMovie = { openUnifiedSources(it, null, null) },
+                onPlayEpisode = { series, season, ep -> openUnifiedSources(series, season, ep) },
                 onSelectSimilar = {
                     torrentTarget = null
                     torrentError = null
@@ -501,7 +570,46 @@ fun InstantWatchScreen(
                     val target = activeTarget ?: return@InstantMediaDetailScreen
                     loadTorrentSources(target.first, target.second, target.third, forceRefresh = true)
                 },
+                embedProbeResults = embedProbeResults,
+                isEmbedProbing = isEmbedProbing,
+                hasConfiguredEmbedServers = embedServers.any { it.enabled },
+                onSelectEmbedQuality = { quality ->
+                    val target = activeTarget ?: Triple(r.item, null, null)
+                    sessionManager.startSession(
+                        ActivePlaybackSession(
+                            item = target.first,
+                            seasonNumber = target.second,
+                            episodeNumber = target.third,
+                            source = ResolvedPlaybackSource.NativeMedia3(streamUrl = quality.streamUrl),
+                            resumePositionMs = 0L,
+                            headers = quality.headers,
+                        ),
+                    )
+                },
+                onOpenEmbedWebView = { probed ->
+                    val target = activeTarget ?: Triple(r.item, null, null)
+                    sessionManager.startSession(
+                        ActivePlaybackSession(
+                            item = target.first,
+                            seasonNumber = target.second,
+                            episodeNumber = target.third,
+                            source = ResolvedPlaybackSource.IsolatedEmbed(
+                                embedUrl = probed.embedUrl,
+                                serverLabel = probed.serverName,
+                            ),
+                            resumePositionMs = 0L,
+                        ),
+                    )
+                },
+                onRetryEmbedSources = {
+                    val target = activeTarget ?: Triple(r.item, null, null)
+                    loadEmbedSources(target.first, target.second, target.third)
+                },
+                onAddToWatchlistClick = { watchlistDialogItem = r.item },
                 onBack = {
+                    embedProbeJob?.cancel()
+                    embedProbeResults = emptyList()
+                    isEmbedProbing = false
                     torrentTarget = null
                     torrentError = null
                     resolvingTorrentId = null
@@ -602,11 +710,7 @@ fun InstantWatchScreen(
                                 posterUrl = entry.posterUrl,
                                 imdbId = entry.imdbId,
                             )
-                            if (type == InstantMediaType.TV && (entry.seasonNumber == null || entry.episodeNumber == null)) {
-                                handleMediaSelected(item)
-                            } else {
-                                startPlayback(item, entry.seasonNumber, entry.episodeNumber)
-                            }
+                            handleMediaSelected(item)
                                 },
                             )
                         }
@@ -773,6 +877,54 @@ fun InstantWatchScreen(
                 }
             }
         }
+    }
+
+    watchlistDialogItem?.let { targetItem ->
+        AddToWatchlistDialog(
+            item = targetItem,
+            watchlists = customWatchlists,
+            onToggleItemInWatchlist = { wl, media ->
+                val exists = wl.items.any {
+                    it.tmdbId == media.tmdbId && it.mediaType == media.mediaType.name
+                }
+                val updatedItems = if (exists) {
+                    wl.items.filterNot {
+                        it.tmdbId == media.tmdbId && it.mediaType == media.mediaType.name
+                    }
+                } else {
+                    wl.items + InstantWatchlistEntry(
+                        tmdbId = media.tmdbId,
+                        mediaType = media.mediaType.name,
+                        title = media.title,
+                        originalTitle = media.originalTitle,
+                        releaseYear = media.releaseYear,
+                        posterUrl = media.posterUrl,
+                        rating = media.rating,
+                    )
+                }
+                sessionManager.preferences.saveCustomWatchlist(wl.copy(items = updatedItems))
+            },
+            onCreateWatchlistWithItem = { name, media ->
+                val entry = InstantWatchlistEntry(
+                    tmdbId = media.tmdbId,
+                    mediaType = media.mediaType.name,
+                    title = media.title,
+                    originalTitle = media.originalTitle,
+                    releaseYear = media.releaseYear,
+                    posterUrl = media.posterUrl,
+                    rating = media.rating,
+                )
+                sessionManager.preferences.saveCustomWatchlist(
+                    InstantCustomWatchlist(
+                        id = "wl_${System.currentTimeMillis()}",
+                        name = name,
+                        kind = InstantCustomWatchlist.KIND_CUSTOM,
+                        items = listOf(entry),
+                    ),
+                )
+            },
+            onDismiss = { watchlistDialogItem = null },
+        )
     }
 
     if (showCreateWatchlistDialog) {

@@ -94,7 +94,7 @@ import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
 import com.saydlawy.sahab.feature.instantwatch.data.OnlineSubtitleOption
 import com.saydlawy.sahab.feature.instantwatch.data.SubtitleSourceFilter
-import com.saydlawy.sahab.feature.instantwatch.domain.EmbedServer
+import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
 import com.saydlawy.sahab.feature.instantwatch.domain.ResolvedPlaybackSource
 import com.saydlawy.sahab.feature.instantwatch.player.ActivePlaybackSession
 import com.saydlawy.sahab.feature.instantwatch.player.IsolatedPlayerWebView
@@ -157,7 +157,11 @@ fun InstantPlayerScreen(
     var previewText by remember(session) { mutableStateOf<String?>(null) }
     val downloadedCache = remember(session) { mutableStateMapOf<String, String>() }
 
-    var selectedServer by remember(session) { mutableStateOf(EmbedServer.VIDLINK) }
+    val allEmbedServers by sessionManager.preferences.embedServers.collectAsState()
+    val enabledEmbedServers = remember(allEmbedServers) { allEmbedServers.filter { it.enabled } }
+    var selectedServer by remember(session, enabledEmbedServers) {
+        mutableStateOf<CustomEmbedServer?>(enabledEmbedServers.firstOrNull())
+    }
     var showServerPanel by remember { mutableStateOf(false) }
     var showEnginePanel by remember { mutableStateOf(false) }
     var useExoPlayer by remember(session, selectedServer) { mutableStateOf(false) }
@@ -427,18 +431,27 @@ fun InstantPlayerScreen(
                 }
                 is ResolvedPlaybackSource.IsolatedEmbed -> {
                     val activeEmbedUrl = remember(src.embedUrl, selectedServer, session) {
-                        selectedServer.buildUrl(
-                            defaultVidLinkUrl = src.embedUrl,
+                        selectedServer?.buildUrl(
                             tmdbId = session.item.tmdbId,
-                            mediaType = session.item.mediaType,
+                            imdbId = session.item.imdbId,
+                            isTv = session.item.mediaType == com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType.TV,
                             seasonNumber = session.seasonNumber,
                             episodeNumber = session.episodeNumber,
-                        )
+                            title = session.item.originalTitle.ifBlank { session.item.title },
+                        )?.takeIf { it.isNotBlank() } ?: src.embedUrl
+                    }
+                    val isDirectEmbedStream = remember(activeEmbedUrl) {
+                        CustomEmbedServer.isDirectStreamUrl(activeEmbedUrl)
                     }
                     val captured = sniffedStream
-                    if (useExoPlayer && captured != null) {
+                    val exoUrl = when {
+                        isDirectEmbedStream -> activeEmbedUrl
+                        useExoPlayer && captured != null -> captured.url
+                        else -> null
+                    }
+                    if (exoUrl != null) {
                         NativeMedia3Player(
-                            streamUrl = captured.url,
+                            streamUrl = exoUrl,
                             onRequestExitFocus = requestTopBarFocus,
                             focusRequester = playerFocus,
                             controller = media3Controller,
@@ -463,7 +476,7 @@ fun InstantPlayerScreen(
                                 useExoPlayer = false
                                 showEnginePanel = true
                             },
-                            headers = captured.headers,
+                            headers = if (isDirectEmbedStream) emptyMap() else captured?.headers.orEmpty(),
                             onPositionTick = { pos ->
                                 autoSyncActive = true
                                 playbackPosMs = pos
@@ -1338,41 +1351,49 @@ fun InstantPlayerScreen(
                         onClick = { showServerPanel = false },
                     )
                 }
-                EmbedServer.entries.forEachIndexed { idx, server ->
-                    val active = server == selectedServer
-                    var focused by remember { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(if (server == selectedServer) Modifier.focusRequester(serverPanelFocus) else Modifier)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Palette.Glow else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .background(
-                                when {
-                                    active -> Palette.Royal
-                                    focused -> Palette.CardBorderIdle
-                                    else -> Palette.CardSurfaceElevated
+                if (enabledEmbedServers.isEmpty()) {
+                    Text(
+                        text = "لا توجد سيرفرات Embed مضافة. أضف سيرفراتك من إعدادات المشاهدة الفورية.",
+                        color = Palette.TextDim,
+                        fontSize = 12.sp,
+                    )
+                } else {
+                    enabledEmbedServers.forEachIndexed { idx, server ->
+                        val active = server.id == selectedServer?.id
+                        var focused by remember { mutableStateOf(false) }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (active || (selectedServer == null && idx == 0)) Modifier.focusRequester(serverPanelFocus) else Modifier)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = if (focused) 2.dp else 0.dp,
+                                    color = if (focused) Palette.Glow else Color.Transparent,
+                                    shape = RoundedCornerShape(10.dp),
+                                )
+                                .background(
+                                    when {
+                                        active -> Palette.Royal
+                                        focused -> Palette.CardBorderIdle
+                                        else -> Palette.CardSurfaceElevated
+                                    }
+                                )
+                                .onFocusChanged { focused = it.isFocused }
+                                .clickable {
+                                    selectedServer = server
+                                    showServerPanel = false
+                                    errorMessage = null
+                                    reloadKey++
                                 }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = if (active) "${server.name}  ✓" else server.name,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             )
-                            .onFocusChanged { focused = it.isFocused }
-                            .clickable {
-                                selectedServer = server
-                                showServerPanel = false
-                                errorMessage = null
-                                reloadKey++
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = if (active) "${server.label}  ✓" else server.label,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        )
+                        }
                     }
                 }
             }

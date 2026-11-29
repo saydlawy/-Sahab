@@ -365,43 +365,68 @@ internal fun InstantWatchTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
+            var searchFieldFocused by remember { mutableStateOf(false) }
+            androidx.compose.foundation.text.BasicTextField(
                 value = inputText,
                 onValueChange = onInputChange,
-                modifier = Modifier.weight(1f).fillMaxHeight().tvFieldEscape(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .onFocusChanged { searchFieldFocused = it.isFocused }
+                    .tvFieldEscape(),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                placeholder = {
-                    Text(
-                        text = "اسم فيلم/مسلسل، رابط TMDB أو IMDb، أو رقم...",
-                        color = Palette.TextMuted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingIcon = {
-                    if (inputText.isNotEmpty()) {
-                        TextButton(
-                            onClick = { onInputChange("") },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        ) { Text("✕", color = Palette.TextDim, fontSize = 13.sp) }
-                    }
-                },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.sp,
+                    color = Palette.Text,
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.FocusCyan),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-                shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Palette.FocusCyan,
-                    unfocusedBorderColor = Palette.GlassBorder,
-                    focusedTextColor = Palette.Text,
-                    unfocusedTextColor = Palette.Text,
-                    cursorColor = Palette.FocusCyan,
-                    focusedContainerColor = Palette.CardSurface.copy(alpha = 0.80f),
-                    unfocusedContainerColor = Palette.CardSurface.copy(alpha = 0.65f),
-                ),
+                decorationBox = { innerTextField ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(
+                                Palette.CardSurface.copy(alpha = if (searchFieldFocused) 0.80f else 0.65f),
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (searchFieldFocused) Palette.FocusCyan else Palette.GlassBorder,
+                                shape = CircleShape,
+                            )
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (inputText.isEmpty()) {
+                                Text(
+                                    text = "اسم فيلم/مسلسل، رابط TMDB أو IMDb، أو رقم...",
+                                    color = Palette.TextMuted,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            innerTextField()
+                        }
+                        if (inputText.isNotEmpty()) {
+                            Text(
+                                text = "✕",
+                                color = Palette.TextDim,
+                                fontSize = 13.sp,
+                                modifier = Modifier
+                                    .clickable { onInputChange("") }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                },
             )
             OutlinedButton(
                 onClick = onPasteAndSearch,

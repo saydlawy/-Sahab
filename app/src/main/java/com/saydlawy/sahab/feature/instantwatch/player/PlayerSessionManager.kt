@@ -6,7 +6,6 @@ import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
 import com.saydlawy.sahab.feature.instantwatch.data.OnlineSubtitleFetcher
 import com.saydlawy.sahab.feature.instantwatch.data.SubtitleRepository
 import com.saydlawy.sahab.feature.instantwatch.data.TmdbRepository
-import com.saydlawy.sahab.feature.instantwatch.data.VidLinkRepository
 import com.saydlawy.sahab.feature.instantwatch.domain.AuthenticationGate
 import com.saydlawy.sahab.feature.instantwatch.domain.InputResolver
 import com.saydlawy.sahab.feature.instantwatch.domain.PlaybackOrchestrator
@@ -59,13 +58,19 @@ class PlayerSessionManager(
     val authGate = AuthenticationGate(preferences)
     val tmdbRepository = TmdbRepository(okHttpClient, tmdbApiKey)
     val imdbResolver = ImdbResolver(tmdbRepository, tmdbApiKey)
-    val vidLinkRepository = VidLinkRepository(securityPolicy)
     val subtitleRepository = SubtitleRepository(okHttpClient, securityPolicy, openSubtitlesApiKey)
     val onlineSubtitleFetcher = OnlineSubtitleFetcher(okHttpClient)
 
     val inputResolver = InputResolver(authGate, tmdbRepository, imdbResolver)
     val subtitleManager = SubtitleManager(preferences, subtitleRepository)
-    val streamResolver = StreamResolver(vidLinkRepository, securityPolicy, requestInspector)
+    val streamResolver = StreamResolver(securityPolicy, requestInspector, preferences)
+    val backgroundEmbedSniffer = BackgroundEmbedSniffer(
+        context = context,
+        okHttpClient = okHttpClient,
+        navigationGuard = navigationGuard,
+        securityPolicy = webViewSecurityPolicy,
+        securityMonitor = securityMonitor,
+    )
     val orchestrator = PlaybackOrchestrator(
         authGate = authGate,
         streamResolver = streamResolver,

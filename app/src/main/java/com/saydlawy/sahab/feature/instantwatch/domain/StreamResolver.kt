@@ -1,7 +1,9 @@
 package com.saydlawy.sahab.feature.instantwatch.domain
 
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
-import com.saydlawy.sahab.feature.instantwatch.data.VidLinkRepository
+import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
+import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
+import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchPreferences
 import com.saydlawy.sahab.feature.instantwatch.security.RequestCategory
 import com.saydlawy.sahab.feature.instantwatch.security.RequestInspector
 import com.saydlawy.sahab.feature.instantwatch.security.StreamSecurityPolicy
@@ -21,9 +23,9 @@ sealed class ResolvedPlaybackSource {
 }
 
 class StreamResolver(
-    private val vidLinkRepository: VidLinkRepository,
     private val securityPolicy: StreamSecurityPolicy,
     private val requestInspector: RequestInspector,
+    private val preferences: InstantWatchPreferences,
 ) {
     /**
      * Resolves and validates a playback source through the 5 pipeline stages:
@@ -55,23 +57,37 @@ class StreamResolver(
             }
         }
 
-        // Standard VidLink isolated embed path (no raw stream scraping / no DRM bypass)
-        val target = vidLinkRepository.buildEmbedTarget(
+        val activeServer = preferences.embedServers.value.firstOrNull { it.enabled }
+            ?: return ResolvedPlaybackSource.Rejected(
+                "لا توجد سيرفرات Embed مفعّلة. أضف سيرفراً من إعدادات المشاهدة الفورية أو اختر مصدراً من Stremio / التورنت."
+            )
+
+        val builtUrl = activeServer.buildUrl(
             tmdbId = item.tmdbId,
-            mediaType = item.mediaType,
+            imdbId = item.imdbId,
+            isTv = item.mediaType == InstantMediaType.TV,
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
-            subtitleUrl = subtitle?.url,
-            subtitleLabel = subtitle?.label ?: "العربية",
-        ) ?: return ResolvedPlaybackSource.Rejected("تعذر بناء رابط التشغيل الآمن لهذا العمل.")
+            title = item.originalTitle.ifBlank { item.title },
+        )
+        if (builtUrl.isBlank()) {
+            return ResolvedPlaybackSource.Rejected("تعذر بناء رابط التشغيل من السيرفر «${activeServer.name}».")
+        }
 
-        val embedCheck = securityPolicy.validateUrl(target.embedUrl, requireTrustedHost = true)
-        if (!embedCheck.isAllowed) {
-            return ResolvedPlaybackSource.Rejected("تم رفض مصدر التشغيل لعدم توافقه مع سياسة الحماية: ${embedCheck.reason}")
+        val urlCheck = securityPolicy.validateUrl(builtUrl, requireTrustedHost = false)
+        if (!urlCheck.isAllowed) {
+            return ResolvedPlaybackSource.Rejected("تم رفض الرابط لعدم توافقه مع سياسة الحماية: ${urlCheck.reason}")
+        }
+
+        if (CustomEmbedServer.isDirectStreamUrl(builtUrl)) {
+            return ResolvedPlaybackSource.NativeMedia3(
+                streamUrl = builtUrl,
+                subtitle = subtitle,
+            )
         }
 
         return ResolvedPlaybackSource.IsolatedEmbed(
-            embedUrl = target.embedUrl,
+            embedUrl = builtUrl,
             subtitle = subtitle,
         )
     }

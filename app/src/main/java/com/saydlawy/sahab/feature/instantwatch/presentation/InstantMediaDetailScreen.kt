@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.saydlawy.sahab.feature.instantwatch.data.*
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
+import com.saydlawy.sahab.feature.instantwatch.player.EmbedServerProbeResult
+import com.saydlawy.sahab.feature.instantwatch.player.SniffedQualityOption
 import com.saydlawy.sahab.feature.torrent.presentation.InlineTorrentSourcesSection
 import java.util.Locale
 
@@ -57,6 +59,13 @@ internal fun InstantMediaDetailScreen(
     torrentError: String? = null,
     onSelectTorrentStream: (TorrentStreamCandidate) -> Unit = {},
     onRetryTorrentSources: () -> Unit = {},
+    embedProbeResults: List<EmbedServerProbeResult> = emptyList(),
+    isEmbedProbing: Boolean = false,
+    hasConfiguredEmbedServers: Boolean = false,
+    onSelectEmbedQuality: (SniffedQualityOption) -> Unit = {},
+    onOpenEmbedWebView: (EmbedServerProbeResult) -> Unit = {},
+    onRetryEmbedSources: () -> Unit = {},
+    onAddToWatchlistClick: (() -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -274,37 +283,30 @@ internal fun InstantMediaDetailScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 ) {
                     Text(
-                        text = if (isTvSeries) "▶ تشغيل م$selectedSeason ح1" else "▶ مشاهدة فورية",
+                        text = if (isTvSeries) "▶ تشغيل م$selectedSeason ح1" else "▶ تشغيل",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (onBrowseTorrentSources != null) {
-                    var torrentFocused by remember { mutableStateOf(false) }
+                if (onAddToWatchlistClick != null) {
+                    var wlFocused by remember { mutableStateOf(false) }
                     Button(
-                        onClick = {
-                            if (isTvSeries) {
-                                val firstEp = episodes.firstOrNull()?.episodeNumber ?: 1
-                                onBrowseTorrentSources(item, selectedSeason, firstEp)
-                            } else {
-                                onBrowseTorrentSources(item, null, null)
-                            }
-                        },
+                        onClick = onAddToWatchlistClick,
                         modifier = Modifier
                             .height(48.dp)
-                            .onFocusChanged { torrentFocused = it.isFocused }
+                            .onFocusChanged { wlFocused = it.isFocused }
                             .border(
-                                width = if (torrentFocused) 3.dp else 1.dp,
-                                color = if (torrentFocused) Palette.FocusCyan else Color(0xFF7C3AED),
+                                width = if (wlFocused) 3.dp else 1.dp,
+                                color = if (wlFocused) Palette.FocusCyan else Palette.CardBorderIdle,
                                 shape = RoundedCornerShape(12.dp),
                             ),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C1D95)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.CardSurfaceElevated),
                     ) {
                         Text(
-                            text = "⚡ 4K",
+                            text = "+ للقائمة",
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -315,8 +317,20 @@ internal fun InstantMediaDetailScreen(
             }
         }
 
-        // 2b. Inline Torrent / Stremio Sources (TV-friendly, no popup)
+        // 2b. Unified Sources: Instant Embed (background sniffed) + Stremio / Torrent
         if (showInlineTorrentSources) {
+            item(key = "inline_embed_sources") {
+                InlineEmbedSourcesSection(
+                    headerLabel = torrentHeaderLabel,
+                    results = embedProbeResults,
+                    isProbing = isEmbedProbing,
+                    hasConfiguredServers = hasConfiguredEmbedServers,
+                    onSelectQuality = onSelectEmbedQuality,
+                    onOpenInWebView = onOpenEmbedWebView,
+                    onRetry = onRetryEmbedSources,
+                    horizontalPad = horizontalPad,
+                )
+            }
             item(key = "inline_torrent_sources") {
                 InlineTorrentSourcesSection(
                     headerLabel = torrentHeaderLabel,

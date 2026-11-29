@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,10 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import com.saydlawy.sahab.feature.torrent.presentation.TorrentSettingsPanel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InstantWatchSettingsPanel(
     sessionManager: PlayerSessionManager,
@@ -47,7 +52,13 @@ fun InstantWatchSettingsPanel(
 ) {
     val scope = rememberCoroutineScope()
     val settings by sessionManager.preferences.settings.collectAsState()
+    val embedServers by sessionManager.preferences.embedServers.collectAsState()
     var feedback by remember { mutableStateOf<String?>(null) }
+
+    var embedName by remember { mutableStateOf("") }
+    var embedMovieUrl by remember { mutableStateOf("") }
+    var embedTvUrl by remember { mutableStateOf("") }
+    var editingEmbedId by remember { mutableStateOf<String?>(null) }
 
     var subdlKey by remember(settings.subdlApiKey) { mutableStateOf(settings.subdlApiKey) }
     var openSubKey by remember(settings.openSubtitlesApiKey) { mutableStateOf(settings.openSubtitlesApiKey) }
@@ -147,6 +158,192 @@ fun InstantWatchSettingsPanel(
             colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
         ) {
             Text("حفظ مفاتيح الترجمة", color = Color.White)
+        }
+
+        HorizontalDivider(color = Palette.CardSurfaceElevated)
+
+        Text(
+            text = "سيرفرات المشاهدة المدمجة (Embed) — إدخال يدوي",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = "أضف أي رابط Embed أو رابط فيديو مباشر. المتغيرات المدعومة: {tmdb} {imdb} {season} {episode} {title}",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextDim,
+        )
+
+        OutlinedTextField(
+            value = embedName,
+            onValueChange = { embedName = it },
+            label = { Text("اسم السيرفر (اختياري)") },
+            placeholder = { Text("مثال: سيرفر 1", color = Palette.TextMuted) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().tvFieldEscape(),
+        )
+        OutlinedTextField(
+            value = embedMovieUrl,
+            onValueChange = { embedMovieUrl = it },
+            label = { Text("رابط الأفلام (أو رابط مباشر)") },
+            placeholder = { Text("https://.../embed/movie/{tmdb}", color = Palette.TextMuted) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().tvFieldEscape(),
+        )
+        OutlinedTextField(
+            value = embedTvUrl,
+            onValueChange = { embedTvUrl = it },
+            label = { Text("رابط المسلسلات (اختياري)") },
+            placeholder = { Text("https://.../embed/tv/{tmdb}/{season}/{episode}", color = Palette.TextMuted) },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().tvFieldEscape(),
+        )
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = {
+                    val mUrl = embedMovieUrl.trim()
+                    val tUrl = embedTvUrl.trim()
+                    if (mUrl.isBlank() && tUrl.isBlank()) {
+                        feedback = "أدخل رابط الأفلام أو المسلسلات أولاً."
+                        return@Button
+                    }
+                    val firstUrl = mUrl.ifBlank { tUrl }
+                    if (!firstUrl.startsWith("http://") && !firstUrl.startsWith("https://")) {
+                        feedback = "يجب أن يبدأ الرابط بـ http:// أو https://"
+                        return@Button
+                    }
+                    sessionManager.preferences.addOrUpdateEmbedServer(
+                        CustomEmbedServer(
+                            id = editingEmbedId.orEmpty(),
+                            name = embedName,
+                            movieUrlTemplate = mUrl,
+                            tvUrlTemplate = tUrl,
+                        ),
+                    )
+                    feedback = if (editingEmbedId != null) "تم تحديث السيرفر بنجاح." else "تمت إضافة السيرفر بنجاح."
+                    editingEmbedId = null
+                    embedName = ""
+                    embedMovieUrl = ""
+                    embedTvUrl = ""
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
+            ) {
+                Text(if (editingEmbedId != null) "حفظ التعديل" else "+ إضافة سيرفر Embed", color = Color.White)
+            }
+            if (editingEmbedId != null) {
+                OutlinedButton(
+                    onClick = {
+                        editingEmbedId = null
+                        embedName = ""
+                        embedMovieUrl = ""
+                        embedTvUrl = ""
+                    },
+                ) {
+                    Text("إلغاء التعديل", color = Color.White)
+                }
+            }
+        }
+
+        if (embedServers.isEmpty()) {
+            Text(
+                text = "لا توجد سيرفرات Embed مضافة حالياً. أضف رابطاً أعلاه أو استخدم إضافات Stremio والتورنت بالأسفل.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.TextDim,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                embedServers.forEachIndexed { idx, server ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Palette.CardSurfaceElevated, RoundedCornerShape(10.dp))
+                            .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(10.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = server.name,
+                            color = if (server.enabled) Color.White else Palette.TextDim,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (server.movieUrlTemplate.isNotBlank()) {
+                            Text(
+                                text = "أفلام: ${server.movieUrlTemplate}",
+                                color = Palette.TextDim,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (server.tvUrlTemplate.isNotBlank()) {
+                            Text(
+                                text = "مسلسلات: ${server.tvUrlTemplate}",
+                                color = Palette.TextDim,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { sessionManager.preferences.toggleEmbedServer(server.id, !server.enabled) },
+                            ) {
+                                Text(
+                                    if (server.enabled) "مفعّل ✓" else "معطّل",
+                                    color = if (server.enabled) Palette.Emerald else Palette.TextDim,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    editingEmbedId = server.id
+                                    embedName = server.name
+                                    embedMovieUrl = server.movieUrlTemplate
+                                    embedTvUrl = server.tvUrlTemplate
+                                },
+                            ) {
+                                Text("تعديل", color = Color.White)
+                            }
+                            if (idx > 0) {
+                                OutlinedButton(
+                                    onClick = { sessionManager.preferences.moveEmbedServer(server.id, -1) },
+                                ) { Text("↑", color = Color.White) }
+                            }
+                            if (idx < embedServers.lastIndex) {
+                                OutlinedButton(
+                                    onClick = { sessionManager.preferences.moveEmbedServer(server.id, 1) },
+                                ) { Text("↓", color = Color.White) }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (editingEmbedId == server.id) {
+                                        editingEmbedId = null
+                                        embedName = ""
+                                        embedMovieUrl = ""
+                                        embedTvUrl = ""
+                                    }
+                                    sessionManager.preferences.removeEmbedServer(server.id)
+                                },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger),
+                            ) {
+                                Text("حذف")
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         HorizontalDivider(color = Palette.CardSurfaceElevated)

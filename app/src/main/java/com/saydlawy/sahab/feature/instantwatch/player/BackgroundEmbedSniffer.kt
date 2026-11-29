@@ -1,0 +1,359 @@
+package com.saydlawy.sahab.feature.instantwatch.player
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
+import com.saydlawy.sahab.feature.instantwatch.security.NavigationGuard
+import com.saydlawy.sahab.feature.instantwatch.security.SecurityMonitor
+import com.saydlawy.sahab.feature.instantwatch.security.WebViewSecurityPolicy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.ByteArrayInputStream
+import java.net.URI
+import kotlin.coroutines.resume
+
+data class SniffedQualityOption(
+    val id: String,
+    val label: String,
+    val streamUrl: String,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+data class EmbedServerProbeResult(
+    val serverId: String,
+    val serverName: String,
+    val embedUrl: String,
+    val pageTitle: String? = null,
+    val qualities: List<SniffedQualityOption> = emptyList(),
+    val isProbing: Boolean = false,
+    val statusNote: String? = null,
+)
+
+class BackgroundEmbedSniffer(
+    private val context: Context,
+    private val okHttpClient: OkHttpClient,
+    private val navigationGuard: NavigationGuard,
+    private val securityPolicy: WebViewSecurityPolicy,
+    private val securityMonitor: SecurityMonitor,
+) {
+    suspend fun probeServer(
+        server: CustomEmbedServer,
+        embedUrl: String,
+        timeoutMs: Long = 10_000L,
+    ): EmbedServerProbeResult {
+        if (CustomEmbedServer.isDirectStreamUrl(embedUrl)) {
+            val qualities = expandM3u8OrSingle(
+                serverId = server.id,
+                streamUrl = embedUrl,
+                headers = emptyMap(),
+            )
+            return EmbedServerProbeResult(
+                serverId = server.id,
+                serverName = server.name,
+                embedUrl = embedUrl,
+                pageTitle = null,
+                qualities = qualities,
+                isProbing = false,
+                statusNote = "رابط مباشر جاهز لـ ExoPlayer",
+            )
+        }
+
+        val raw = withTimeoutOrNull(timeoutMs) {
+            sniffInHiddenWebView(embedUrl)
+        }
+
+        if (raw == null || raw.streams.isEmpty()) {
+            return EmbedServerProbeResult(
+                serverId = server.id,
+                serverName = server.name,
+                embedUrl = embedUrl,
+                pageTitle = raw?.pageTitle,
+                qualities = emptyList(),
+                isProbing = false,
+                statusNote = "لم يتم اصطياد رابط مباشر — يمكنك الفتح في WebView",
+            )
+        }
+
+        val allQualities = mutableListOf<SniffedQualityOption>()
+        val seenUrls = mutableSetOf<String>()
+        for (stream in raw.streams.take(3)) {
+            val expanded = expandM3u8OrSingle(
+                serverId = server.id,
+                streamUrl = stream.url,
+                headers = stream.headers,
+            )
+            for (q in expanded) {
+                if (seenUrls.add(q.streamUrl)) {
+                    allQualities += q
+                }
+            }
+        }
+
+        return EmbedServerProbeResult(
+            serverId = server.id,
+            serverName = server.name,
+            embedUrl = embedUrl,
+            pageTitle = raw.pageTitle,
+            qualities = allQualities,
+            isProbing = false,
+            statusNote = if (allQualities.isNotEmpty()) "تم الاصطياد (${allQualities.size} جودة)" else null,
+        )
+    }
+
+    private data class RawSniffResult(
+        val pageTitle: String?,
+        val streams: List<SniffedStream>,
+    )
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private suspend fun sniffInHiddenWebView(embedUrl: String): RawSniffResult =
+        withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { cont ->
+                val mainHandler = Handler(Looper.getMainLooper())
+                val captured = mutableListOf<SniffedStream>()
+                var capturedTitle: String? = null
+                var finished = false
+                var webView: WebView? = null
+
+                fun finishNow() {
+                    if (finished) return
+                    finished = true
+                    mainHandler.post {
+                        runCatching {
+                            webView?.stopLoading()
+                            webView?.loadUrl("about:blank")
+                            webView?.destroy()
+                        }
+                        webView = null
+                    }
+                    if (cont.isActive) {
+                        cont.resume(RawSniffResult(capturedTitle, captured.toList()))
+                    }
+                }
+
+                try {
+                    val wv = WebView(context.applicationContext)
+                    webView = wv
+                    securityPolicy.applyTo(wv)
+                    val initialHost = Uri.parse(embedUrl).host?.lowercase().orEmpty()
+                    wv.settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        mediaPlaybackRequiresUserGesture = false
+                        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        javaScriptCanOpenWindowsAutomatically = false
+                        setSupportMultipleWindows(false)
+                        allowFileAccess = false
+                        allowContentAccess = false
+                        setGeolocationEnabled(false)
+                    }
+                    val ua = wv.settings.userAgentString.orEmpty()
+
+                    wv.webChromeClient = object : WebChromeClient() {
+                        override fun onCreateWindow(
+                            view: WebView?,
+                            isDialog: Boolean,
+                            isUserGesture: Boolean,
+                            resultMsg: android.os.Message?,
+                        ): Boolean = false
+
+                        override fun onReceivedTitle(view: WebView?, title: String?) {
+                            val clean = title?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("http") }
+                            if (clean != null) capturedTitle = clean
+                        }
+                    }
+
+                    wv.webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): Boolean {
+                            val target = request?.url ?: return true
+                            val scheme = target.scheme?.lowercase().orEmpty()
+                            if (scheme != "http" && scheme != "https") {
+                                securityMonitor.recordBlocked(target.toString(), "blocked_non_http_scheme")
+                                return true
+                            }
+                            val targetHost = target.host?.lowercase().orEmpty()
+                            if (initialHost.isNotBlank() && targetHost != initialHost && !targetHost.endsWith(".$initialHost")) {
+                                securityMonitor.recordBlocked(target.toString(), "blocked_external_ad_redirect")
+                                return true
+                            }
+                            return false
+                        }
+
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): WebResourceResponse? {
+                            val reqUrl = request?.url?.toString() ?: return null
+                            val isMain = request.isForMainFrame
+                            if (!isMain && isMediaStreamCandidate(reqUrl)) {
+                                val headers = buildMap {
+                                    request.requestHeaders?.forEach { (k, v) ->
+                                        if (k.equals("Referer", true) ||
+                                            k.equals("Origin", true) ||
+                                            k.equals("User-Agent", true) ||
+                                            k.equals("Cookie", true)
+                                        ) {
+                                            put(k, v)
+                                        }
+                                    }
+                                    if (keys.none { it.equals("Referer", true) }) put("Referer", embedUrl)
+                                    if (keys.none { it.equals("User-Agent", true) } && ua.isNotBlank()) {
+                                        put("User-Agent", ua)
+                                    }
+                                }
+                                synchronized(captured) {
+                                    if (captured.none { it.url == reqUrl }) {
+                                        captured += SniffedStream(url = reqUrl, headers = headers)
+                                    }
+                                }
+                                // Give 1.2s after first stream to catch page title / master playlist
+                                mainHandler.postDelayed({ finishNow() }, 1_200L)
+                            }
+
+                            val decision = navigationGuard.evaluateSubresource(reqUrl)
+                            if (!decision.allowed) {
+                                securityMonitor.recordBlocked(reqUrl, decision.reason)
+                                return WebResourceResponse(
+                                    "text/plain",
+                                    "utf-8",
+                                    ByteArrayInputStream(ByteArray(0)),
+                                )
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            val t = view?.title?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("http") }
+                            if (t != null) capturedTitle = t
+                            // Mute any media in hidden WebView and block window.open
+                            view?.evaluateJavascript(
+                                "(function(){try{window.open=function(){return null;};document.querySelectorAll('video,audio').forEach(function(m){m.muted=true;m.volume=0;});var v=document.querySelector('video');if(v&&v.play){v.play().catch(function(){});}}catch(e){}})();",
+                                null,
+                            )
+                        }
+                    }
+
+                    cont.invokeOnCancellation { finishNow() }
+                    wv.loadUrl(embedUrl)
+                } catch (_: Throwable) {
+                    finishNow()
+                }
+            }
+        }
+
+    private suspend fun expandM3u8OrSingle(
+        serverId: String,
+        streamUrl: String,
+        headers: Map<String, String>,
+    ): List<SniffedQualityOption> = withContext(Dispatchers.IO) {
+        val lower = streamUrl.lowercase().substringBefore('?')
+        if (lower.endsWith(".m3u8")) {
+            val variants = parseHlsMasterVariants(serverId, streamUrl, headers)
+            if (variants.isNotEmpty()) return@withContext variants
+        }
+        listOf(
+            SniffedQualityOption(
+                id = "${serverId}_${streamUrl.hashCode()}",
+                label = inferQualityLabel(streamUrl),
+                streamUrl = streamUrl,
+                headers = headers,
+            )
+        )
+    }
+
+    private fun parseHlsMasterVariants(
+        serverId: String,
+        masterUrl: String,
+        headers: Map<String, String>,
+    ): List<SniffedQualityOption> {
+        return runCatching {
+            val reqBuilder = Request.Builder().url(masterUrl)
+            headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+            val body = okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                resp.body?.string().orEmpty()
+            }
+            if (!body.contains("#EXT-X-STREAM-INF")) return emptyList()
+
+            val lines = body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            val results = mutableListOf<Pair<Int, SniffedQualityOption>>()
+            var i = 0
+            while (i < lines.size) {
+                val line = lines[i]
+                if (line.startsWith("#EXT-X-STREAM-INF")) {
+                    val nextUrlLine = lines.getOrNull(i + 1)
+                    if (nextUrlLine != null && !nextUrlLine.startsWith("#")) {
+                        val resolvedUrl = resolveRelativeUrl(masterUrl, nextUrlLine)
+                        val height = Regex("RESOLUTION=\d+x(\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                        val bw = Regex("BANDWIDTH=(\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                        val label = when {
+                            height >= 2160 -> "4K (2160p)"
+                            height > 0 -> "${height}p"
+                            bw > 0 -> "${bw / 1000} kbps"
+                            else -> "HLS"
+                        }
+                        results += (height * 10_000 + bw / 1000) to SniffedQualityOption(
+                            id = "${serverId}_${resolvedUrl.hashCode()}",
+                            label = label,
+                            streamUrl = resolvedUrl,
+                            headers = headers,
+                        )
+                    }
+                }
+                i++
+            }
+            results.sortedByDescending { it.first }
+                .distinctBy { it.second.label }
+                .map { it.second }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun resolveRelativeUrl(baseUrl: String, relative: String): String {
+        if (relative.startsWith("http://") || relative.startsWith("https://")) return relative
+        return runCatching { URI(baseUrl).resolve(relative).toString() }.getOrElse {
+            Uri.parse(baseUrl).buildUpon().appendEncodedPath(relative).build().toString()
+        }
+    }
+
+    private fun isMediaStreamCandidate(url: String): Boolean {
+        val clean = url.lowercase().substringBefore('?').substringBefore('#')
+        if (clean.endsWith(".ts") || clean.endsWith(".m4s") || clean.endsWith(".vtt") || clean.endsWith(".srt")) {
+            return false
+        }
+        return clean.endsWith(".m3u8") ||
+            clean.endsWith(".mp4") ||
+            clean.endsWith(".mkv") ||
+            clean.endsWith(".mpd") ||
+            clean.endsWith(".webm")
+    }
+
+    private fun inferQualityLabel(url: String): String {
+        val lower = url.lowercase()
+        return when {
+            "2160" in lower || "4k" in lower -> "4K"
+            "1080" in lower -> "1080p"
+            "720" in lower -> "720p"
+            "480" in lower -> "480p"
+            "360" in lower -> "360p"
+            ".m3u8" in lower -> "HLS مباشر"
+            ".mp4" in lower -> "MP4 مباشر"
+            else -> "فيديو مباشر"
+        }
+    }
+}
