@@ -144,7 +144,7 @@ fun GlassTextField(
             BasicTextField(
                 value = tfv,
                 textStyle = TextStyle(color = Palette.Text, fontSize = btfSize),
-                onValueChange = { next ->
+                onValueChange = { next: androidx.compose.ui.text.input.TextFieldValue ->
                     if (next.text != tfv.text) editedWhileFocused = true
                     tfv = next
                     if (next.text != value) onValueChange(next.text)
