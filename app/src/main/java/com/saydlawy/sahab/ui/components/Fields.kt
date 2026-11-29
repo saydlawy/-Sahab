@@ -102,6 +102,8 @@ fun GlassTextField(
     }
     val shape = RoundedCornerShape(16.dp)
 
+    val btfSize = if (LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE) 12.sp else 13.sp
+
     val textStyle = TextStyle(
         color = Palette.Text,
         fontSize = btfSize,
@@ -140,7 +142,6 @@ fun GlassTextField(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val btfSize = if (LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE) 12.sp else 13.sp
             BasicTextField(
                 value = tfv,
                 onValueChange = { next: androidx.compose.ui.text.input.TextFieldValue ->
