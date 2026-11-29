@@ -345,13 +345,14 @@ fun SahabTopBar(
                             .padding(horizontal = 14.dp),
                     ) {
                         if (onBack != null) {
-                            GlassIconButton(
-                                icon = Ic.Back,
-                                contentDescription = Ar.back,
-                                onClick = onBack,
-                                size = 36.dp,
-                                modifier = Modifier.align(Alignment.CenterStart),
-                            )
+                            Box(Modifier.align(Alignment.CenterStart)) {
+                                GlassIconButton(
+                                    icon = Ic.Back,
+                                    description = Ar.back,
+                                    onClick = onBack,
+                                    size = 36.dp,
+                                )
+                            }
                         }
                         Box(Modifier.align(Alignment.Center)) {
                             if (sectionTitle == null) {
@@ -367,12 +368,13 @@ fun SahabTopBar(
                                 )
                             }
                         }
-                        TopBarProfileButton(
-                            active = current == Routes.SETTINGS,
-                            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
-                            size = 34.dp,
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                        )
+                        Box(Modifier.align(Alignment.CenterEnd)) {
+                            TopBarProfileButton(
+                                active = current == Routes.SETTINGS,
+                                onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+                                size = 34.dp,
+                            )
+                        }
                     }
                     if (showNavigation) {
                         CinematicNavTabsRow(
