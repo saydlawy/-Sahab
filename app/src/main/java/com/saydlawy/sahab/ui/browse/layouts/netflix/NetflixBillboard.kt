@@ -125,13 +125,21 @@ internal fun NetflixBackdrop(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to bg.copy(alpha = 0.48f),
-                            0.14f to bg.copy(alpha = 0.10f),
-                            0.38f to Color.Transparent,
-                            if (compact) 0.46f to bg else 0.68f to bg.copy(alpha = 0.92f),
-                            1.0f to bg,
-                        ),
+                        colorStops = if (compact) {
+                            arrayOf(
+                                0.0f to bg.copy(alpha = 0.12f),
+                                0.62f to Color.Transparent,
+                                1.0f to bg.copy(alpha = 0.78f),
+                            )
+                        } else {
+                            arrayOf(
+                                0.0f to bg.copy(alpha = 0.48f),
+                                0.14f to bg.copy(alpha = 0.10f),
+                                0.38f to Color.Transparent,
+                                0.68f to bg.copy(alpha = 0.92f),
+                                1.0f to bg,
+                            )
+                        },
                     ),
                 ),
         )

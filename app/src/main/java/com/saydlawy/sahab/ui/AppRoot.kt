@@ -213,22 +213,17 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                     if (!onPlayer) DreamyBackground()
                     val contentModifier = when {
                         onPlayer || onInstantPlayer -> Modifier.fillMaxSize()
-                        windowInfo.mode == DisplayMode.TABLET_OR_TV -> Modifier.fillMaxSize()
+                        windowInfo.mode != DisplayMode.PHONE_PORTRAIT -> Modifier.fillMaxSize()
                         else -> Modifier.fillMaxSize().safeDrawingPadding()
                     }
                     val isOledTheme = themePreferences.selectedThemeId == "oled_cinema"
                     val oledPhoneNavigation = isOledTheme && windowInfo.mode == DisplayMode.PHONE_PORTRAIT
-                    val oledLandscapeNavigation = isOledTheme && windowInfo.mode == DisplayMode.PHONE_LANDSCAPE
-                    val oledWideNavigation = isOledTheme && (windowInfo.mode == DisplayMode.TABLET_OR_TV || oledLandscapeNavigation)
+                    val oledWideNavigation = false
                     val navigationVisible = LocalThemeCustomization.current.isVisible("global_navigation")
                     val adjustedContentModifier = when {
                         onPlayer || onInstantPlayer -> contentModifier
                         oledPhoneNavigation && navigationVisible ->
-                            contentModifier.padding(bottom = 64.dp)
-                        oledLandscapeNavigation && navigationVisible ->
-                            contentModifier.padding(start = 64.dp)
-                        oledWideNavigation && navigationVisible ->
-                            contentModifier.padding(start = 72.dp)
+                            contentModifier.padding(bottom = 74.dp)
                         else -> contentModifier
                     }
                     Box(adjustedContentModifier) {

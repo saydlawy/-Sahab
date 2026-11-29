@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -238,87 +240,41 @@ fun SahabTopBar(
 ) {
     val onTab = LocalTabNavigator.current
     val displayMode = LocalDisplayMode.current
-    val maxWidth = LocalWindowInfo.current.widthDp
-    val customization = LocalThemeCustomization.current
-    val adaptiveOledNavigation = LocalThemePreferences.current.selectedThemeId == "oled_cinema"
-    val showNavigation = showTabs && customization.isVisible("global_navigation") && !adaptiveOledNavigation
-    val navigationPlacement = customization.componentPlacement["global_navigation"] ?: "center"
+    val isMainTab = current == Routes.HOME ||
+        current == Routes.LIVE ||
+        current == Routes.MOVIES ||
+        current == Routes.SERIES ||
+        current == Routes.FAVORITES ||
+        current == Routes.INSTANT_WATCH
+    val effectiveBack = if (isMainTab) null else onBack
 
-    Column(modifier.fillMaxWidth().background(Palette.CardSurface.copy(alpha = 0.82f))) {
+    Box(modifier.fillMaxWidth()) {
         when (displayMode) {
-            DisplayMode.TABLET_OR_TV -> {
-                val roomy = maxWidth >= 960.dp
-                Row(
+            DisplayMode.TABLET_OR_TV, DisplayMode.PHONE_LANDSCAPE -> {
+                val compact = displayMode == DisplayMode.PHONE_LANDSCAPE
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(
+                            horizontal = if (compact) 12.dp else 24.dp,
+                            vertical = if (compact) 8.dp else 12.dp,
+                        ),
                 ) {
-                    if (onBack != null) {
-                        GlassIconButton(Ic.Back, Ar.back, onBack, size = 36.dp)
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    BrandLogo(size = 36.dp)
-                    if (showNavigation) {
-                        if (navigationPlacement == "center" || navigationPlacement == "end") {
-                            Spacer(Modifier.weight(1f))
-                        } else {
-                            Spacer(Modifier.width(24.dp))
+                    if (effectiveBack != null) {
+                        Box(Modifier.align(Alignment.CenterStart)) {
+                            GlassIconButton(
+                                icon = Ic.Back,
+                                description = Ar.back,
+                                onClick = effectiveBack,
+                                size = if (compact) 34.dp else 38.dp,
+                            )
                         }
-                        CinematicNavTabsRow(
-                            current = current,
-                            onTab = onTab,
-                            compact = false,
-                            scrollable = false,
-                        )
-                        if (navigationPlacement == "center") Spacer(Modifier.weight(1f))
-                        if (navigationPlacement == "start") Spacer(Modifier.weight(1f))
                     }
-                    if (!showNavigation || navigationPlacement == "end") Spacer(Modifier.weight(1f))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (roomy) {
-                            CompactTopBarInfo()
-                        }
-                        TopBarProfileButton(
-                            active = current == Routes.SETTINGS,
-                            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
-                            size = 38.dp,
-                        )
-                    }
-                }
-            }
-
-            DisplayMode.PHONE_LANDSCAPE -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (onBack != null) {
-                        GlassIconButton(Ic.Back, Ar.back, onBack, size = 36.dp)
-                    }
-                    BrandLogo(size = 32.dp)
-                    if (showNavigation) {
-                        CinematicNavTabsRow(
-                            current = current,
-                            onTab = onTab,
-                            compact = true,
-                            scrollable = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    CompactTopBarInfo()
-                    TopBarProfileButton(
-                        active = current == Routes.SETTINGS,
-                        onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
-                        size = 34.dp,
+                    AppleGlassPillNavBar(
+                        current = current,
+                        onTab = onTab,
+                        compact = compact,
+                        modifier = Modifier.align(Alignment.Center),
                     )
                 }
             }
@@ -333,64 +289,111 @@ fun SahabTopBar(
                     Routes.SETTINGS -> "الإعدادات"
                     else -> null
                 }
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        if (onBack != null) {
-                            Box(Modifier.align(Alignment.CenterStart)) {
-                                GlassIconButton(
-                                    icon = Ic.Back,
-                                    description = Ar.back,
-                                    onClick = onBack,
-                                    size = 36.dp,
-                                )
-                            }
-                        }
-                        Box(Modifier.align(Alignment.Center)) {
-                            if (sectionTitle == null) {
-                                BrandMark(subtitle = null, logoSize = 30.dp, titleSize = 18)
-                            } else {
-                                Text(
-                                    text = sectionTitle,
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Box(Modifier.align(Alignment.CenterEnd)) {
-                            TopBarProfileButton(
-                                active = current == Routes.SETTINGS,
-                                onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
-                                size = 34.dp,
+                    if (effectiveBack != null) {
+                        Box(Modifier.align(Alignment.CenterStart)) {
+                            GlassIconButton(
+                                icon = Ic.Back,
+                                description = Ar.back,
+                                onClick = effectiveBack,
+                                size = 36.dp,
                             )
                         }
                     }
-                    if (showNavigation) {
-                        CinematicNavTabsRow(
-                            current = current,
-                            onTab = onTab,
-                            compact = true,
-                            scrollable = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp),
+                    Box(Modifier.align(Alignment.Center)) {
+                        if (sectionTitle == null) {
+                            BrandMark(subtitle = null, logoSize = 28.dp, titleSize = 18)
+                        } else {
+                            Text(
+                                text = sectionTitle,
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Box(Modifier.align(Alignment.CenterEnd)) {
+                        TopBarProfileButton(
+                            active = current == Routes.SETTINGS,
+                            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+                            size = 34.dp,
                         )
                     }
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.CardBorderIdle))
+    }
+}
+
+@Composable
+private fun AppleGlassPillNavBar(
+    current: String?,
+    onTab: (String) -> Unit,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val items = listOf(
+        Routes.HOME to "الرئيسية",
+        Routes.LIVE to if (compact) "البث" else "البث المباشر",
+        Routes.MOVIES to "الأفلام",
+        Routes.SERIES to "المسلسلات",
+        Routes.FAVORITES to "المفضلة",
+        Routes.INSTANT_WATCH to "فورية",
+    )
+    val scrollState = rememberScrollState()
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xFF141822).copy(alpha = 0.78f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .then(if (compact) Modifier.horizontalScroll(scrollState) else Modifier)
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 4.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+    ) {
+        items.forEach { (route, label) ->
+            val selected = current == route
+            var focused by remember { mutableStateOf(false) }
+            val active = selected || focused
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (active) Color.White else Color.Transparent)
+                    .onFocusChanged { focused = it.isFocused }
+                    .clickable { if (current != route) onTab(route) }
+                    .padding(
+                        horizontal = if (compact) 12.dp else 16.dp,
+                        vertical = if (compact) 6.dp else 8.dp,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) Color(0xFF0B0E14) else Color.White.copy(alpha = 0.86f),
+                    fontSize = if (compact) 12.sp else 13.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .width(1.dp)
+                .height(if (compact) 16.dp else 18.dp)
+                .background(Color.White.copy(alpha = 0.16f)),
+        )
+        TopBarProfileButton(
+            active = current == Routes.SETTINGS,
+            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+            size = if (compact) 30.dp else 34.dp,
+        )
     }
 }
 

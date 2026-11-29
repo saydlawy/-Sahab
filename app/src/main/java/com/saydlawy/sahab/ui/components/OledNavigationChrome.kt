@@ -52,31 +52,28 @@ private val chromeTabs = listOf(
 internal fun OledNavigationChrome(current: String?, onTab: (String) -> Unit, mode: DisplayMode) {
     val activeTabFocus = remember(current) { FocusRequester() }
     if (mode == DisplayMode.PHONE_PORTRAIT) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Palette.CardSurface.copy(alpha = 0.96f)),
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0xFF141822).copy(alpha = 0.88f))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp))
+                .height(60.dp)
+                .focusGroup()
+                .focusRestorer()
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.CardBorderIdle))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(63.dp)
-                    .focusGroup()
-                    .focusRestorer()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                chromeTabs.forEach { tab ->
-                    ChromeTabItem(
-                        tab = tab,
-                        current = current,
-                        onTab = onTab,
-                        vertical = true,
-                        modifier = if (tab.route == current) Modifier.focusRequester(activeTabFocus) else Modifier,
-                    )
-                }
+            chromeTabs.forEach { tab ->
+                ChromeTabItem(
+                    tab = tab,
+                    current = current,
+                    onTab = onTab,
+                    vertical = true,
+                    modifier = if (tab.route == current) Modifier.focusRequester(activeTabFocus) else Modifier,
+                )
             }
         }
     } else {

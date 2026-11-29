@@ -132,7 +132,7 @@ fun applyOledCinemaTokens(
     base["BgTop"] = bg.bg
     base["CardSurface"] = bg.surface
     base["CardSurfaceElevated"] = bg.surfaceElevated
-    base["CardBorderIdle"] = bg.border
+    base["CardBorderIdle"] = bg.border.copy(alpha = 0.45f)
     base["Royal"] = preset.accent
     base["Blue"] = preset.glow
     base["FocusCyan"] = preset.focus
@@ -140,7 +140,7 @@ fun applyOledCinemaTokens(
     base["Glow"] = preset.glow
     base["Glass"] = bg.surface.copy(alpha = 0.90f)
     base["GlassStrong"] = bg.surface.copy(alpha = 0.96f)
-    base["GlassBorder"] = bg.border
+    base["GlassBorder"] = bg.border.copy(alpha = 0.45f)
     base["InputBg"] = bg.surface
     base["DialogBg"] = bg.surface.copy(alpha = 0.96f)
     base["ProgressStart"] = preset.focus
