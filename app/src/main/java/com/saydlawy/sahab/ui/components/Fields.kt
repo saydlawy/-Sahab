@@ -129,10 +129,19 @@ fun GlassTextField(
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) {
-                Text(placeholder, fontSize = 15.sp, color = Palette.TextDim.copy(alpha = 0.7f), maxLines = 1)
+                val isCompactField = LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE
+                Text(
+                    placeholder,
+                    fontSize = if (isCompactField) 12.sp else 13.sp,
+                    color = Palette.TextDim.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+            val btfSize = if (LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE) 12.sp else 13.sp
             BasicTextField(
                 value = tfv,
+                textStyle = LocalTextStyle.current.copy(color = Palette.Text, fontSize = btfSize),
                 onValueChange = { next ->
                     if (next.text != tfv.text) editedWhileFocused = true
                     tfv = next

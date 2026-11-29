@@ -357,35 +357,40 @@ internal fun InstantWatchTopBar(
             verticalArrangement = Arrangement.spacedBy(if (isTv || isLandscape) 8.dp else 10.dp),
         ) {
 
+        val searchBarHeight = if (isTv || isLandscape) 42.dp else 44.dp
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(searchBarHeight),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
                 value = inputText,
                 onValueChange = onInputChange,
-                modifier = Modifier.weight(1f).tvFieldEscape(),
+                modifier = Modifier.weight(1f).fillMaxHeight().tvFieldEscape(),
                 singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 placeholder = {
                     Text(
                         text = "اسم فيلم/مسلسل، رابط TMDB أو IMDb، أو رقم...",
                         color = Palette.TextMuted,
+                        fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
                     )
                 },
                 trailingIcon = {
                     if (inputText.isNotEmpty()) {
-                        TextButton(onClick = { onInputChange("") }) { Text("✕", color = Palette.TextDim) }
+                        TextButton(
+                            onClick = { onInputChange("") },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        ) { Text("✕", color = Palette.TextDim, fontSize = 13.sp) }
                     }
                 },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-                shape = RoundedCornerShape(24.dp),
+                shape = CircleShape,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Palette.FocusCyan,
                     unfocusedBorderColor = Palette.GlassBorder,
@@ -398,18 +403,20 @@ internal fun InstantWatchTopBar(
             )
             OutlinedButton(
                 onClick = onPasteAndSearch,
-                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxHeight(),
+                shape = CircleShape,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Palette.GlassBorder),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             ) {
-                Text("لصق", color = Palette.Text, fontWeight = FontWeight.Medium)
+                Text("لصق", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
             Button(
                 onClick = onSearch,
                 enabled = !isLoading,
-                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxHeight(),
+                shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
@@ -423,27 +430,31 @@ internal fun InstantWatchTopBar(
             Text(text = statusMessage, color = Palette.Danger, style = MaterialTheme.typography.bodySmall)
         }
 
+        val pillHPad = if (isTv || isLandscape) 12.dp else 16.dp
+        val pillVPad = if (isTv || isLandscape) 6.dp else 8.dp
+        val pillFont = if (isTv || isLandscape) 12.sp else 13.sp
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(InstantQuickFilter.entries) { filter ->
                 val selected = selectedFilter == filter
-                FilterChip(
-                    selected = selected,
+                Surface(
                     onClick = { onFilterSelected(filter) },
-                    shape = RoundedCornerShape(99.dp),
-                    label = { Text(filter.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Palette.Royal,
-                        selectedLabelColor = Color.White,
-                        containerColor = Palette.CardSurface.copy(alpha = 0.72f),
-                        labelColor = Palette.TextDim,
+                    shape = CircleShape,
+                    color = if (selected) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.72f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) Palette.FocusCyan else Palette.GlassBorder,
                     ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = Palette.GlassBorder,
-                        selectedBorderColor = Palette.FocusCyan,
-                    ),
-                )
+                ) {
+                    Text(
+                        text = filter.label,
+                        fontSize = pillFont,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),
+                    )
+                }
             }
         }
         }

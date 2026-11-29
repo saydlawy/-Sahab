@@ -332,14 +332,18 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
         role = Role.Tab,
         contentDescription = text,
     ) {
+        val compact = LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE
         Text(
             text = text,
-            fontSize = 15.sp,
+            fontSize = if (compact) 12.sp else 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) Palette.Text else Palette.TextDim,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 12.dp else 16.dp,
+                vertical = if (compact) 6.dp else 8.dp,
+            ),
         )
     }
 }

@@ -1627,16 +1627,28 @@ private fun SubtitleSyncControlPanel(
         OutlinedTextField(
             value = manualQuery,
             onValueChange = onManualQueryChange,
-            placeholder = { Text("بحث يدوي باسم الفيلم أو النسخة...", color = Palette.TextMuted, fontSize = 12.sp) },
+            placeholder = {
+                Text(
+                    "بحث يدوي باسم الفيلم أو النسخة...",
+                    color = Palette.TextMuted,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            shape = CircleShape,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Color(0xFF3B82F6),
-                unfocusedBorderColor = Palette.CardBorderIdle,
-                cursorColor = Palette.Glow,
+                focusedTextColor = Palette.Text,
+                unfocusedTextColor = Palette.Text,
+                focusedBorderColor = Palette.FocusCyan,
+                unfocusedBorderColor = Palette.GlassBorder,
+                cursorColor = Palette.FocusCyan,
+                focusedContainerColor = Palette.CardSurface.copy(alpha = 0.80f),
+                unfocusedContainerColor = Palette.CardSurface.copy(alpha = 0.65f),
             ),
-            modifier = Modifier.fillMaxWidth().tvFieldEscape(),
+            modifier = Modifier.fillMaxWidth().height(42.dp).tvFieldEscape(),
         )
 
         // Action buttons: Auto search | Manual search | Local file

@@ -187,44 +187,65 @@ internal fun InstantBrowseScreen(
 
         // Filter & Sort Bar
         if (supportsTypeTabs || supportsSort) {
+            val pillHPad = if (isTv || isLandscape) 12.dp else 16.dp
+            val pillVPad = if (isTv || isLandscape) 6.dp else 8.dp
+            val pillFont = if (isTv || isLandscape) 12.sp else 13.sp
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Palette.CinematicBgSecondary)
-                    .padding(bottom = 10.dp),
+                    .background(Palette.CinematicBg)
+                    .padding(vertical = 6.dp),
                 contentPadding = PaddingValues(horizontal = horizontalPad),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (supportsTypeTabs) {
                     items(BrowseTypeTab.entries.size) { idx ->
                         val tab = BrowseTypeTab.entries[idx]
-                        FilterChip(
-                            selected = typeTab == tab,
+                        val selected = typeTab == tab
+                        Surface(
                             onClick = { typeTab = tab },
-                            label = { Text(tab.label, fontWeight = if (typeTab == tab) FontWeight.Bold else FontWeight.Normal) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Palette.Royal,
-                                selectedLabelColor = Color.White,
-                                containerColor = Palette.CardSurfaceElevated,
-                                labelColor = Palette.Text,
+                            shape = CircleShape,
+                            color = if (selected) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.72f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) Palette.FocusCyan else Palette.GlassBorder,
                             ),
-                        )
+                        ) {
+                            Text(
+                                text = tab.label,
+                                fontSize = pillFont,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),
+                            )
+                        }
                     }
                 }
                 if (supportsSort) {
                     items(BrowseSortOption.entries.size) { idx ->
                         val opt = BrowseSortOption.entries[idx]
-                        FilterChip(
-                            selected = sortOption == opt,
+                        val selected = sortOption == opt
+                        Surface(
                             onClick = { sortOption = opt },
-                            label = { Text(opt.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Palette.FocusCyan,
-                                selectedLabelColor = Palette.CinematicBg,
-                                containerColor = Palette.CardSurfaceElevated,
-                                labelColor = Palette.Text,
+                            shape = CircleShape,
+                            color = if (selected) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.72f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) Palette.FocusCyan else Palette.GlassBorder,
                             ),
-                        )
+                        ) {
+                            Text(
+                                text = opt.label,
+                                fontSize = pillFont,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),
+                            )
+                        }
                     }
                 }
             }

@@ -251,10 +251,11 @@ fun HomeScreen(
                 if (activeThemeId == "oled_cinema" && themeCustomization.isVisible("home_spotlight") && currentDisplayMode != DisplayMode.PHONE_LANDSCAPE) {
                     trendingMovies.firstOrNull()?.let { spotlight ->
                         item(key = "oled_home_spotlight") {
+                            val spotlightArt = spotlight.backdropUrl.ifBlank { spotlight.posterUrl }
                             OledHomeSpotlight(
                                 title = spotlight.titleAr,
                                 subtitle = spotlight.year,
-                                imageUrl = spotlight.posterUrl,
+                                imageUrl = spotlightArt,
                                 compact = LocalDisplayMode.current == DisplayMode.PHONE_PORTRAIT,
                                 onClick = { onOpen(Routes.movie(spotlight.novaStreamId.ifEmpty { spotlight.sahabId })) },
                             )
@@ -363,16 +364,34 @@ private fun OledHomeSpotlight(
     compact: Boolean,
     onClick: () -> Unit,
 ) {
-    GlassCard(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(if (compact) 168.dp else 250.dp)) { focused ->
+    val bannerHeight = if (compact) 186.dp else 264.dp
+    val shape = RoundedCornerShape(20.dp)
+    GlassCard(
+        onClick = onClick,
+        shape = shape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(bannerHeight),
+    ) { focused ->
         val context = LocalContext.current
         val request = remember(context, imageUrl) {
             ImageRequest.Builder(context)
                 .data(imageUrl)
-                .size(1280, 500)
-                .precision(Precision.INEXACT)
+                .crossfade(true)
                 .build()
         }
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clip(shape)
+                .background(Palette.CardSurface)
+                .border(
+                    width = if (focused) 2.dp else 1.dp,
+                    color = if (focused) Palette.FocusCyan else Palette.GlassBorder,
+                    shape = shape,
+                ),
+        ) {
             AsyncImage(
                 model = request,
                 contentDescription = title,
@@ -380,18 +399,47 @@ private fun OledHomeSpotlight(
                 contentScale = ContentScale.Crop,
             )
             Box(
-                Modifier.fillMaxSize().background(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))),
-                ),
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.45f to Color.Black.copy(alpha = 0.25f),
+                            1.0f to Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
             )
             Column(
-                Modifier.align(Alignment.BottomStart).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = if (compact) 16.dp else 22.dp, vertical = if (compact) 14.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("مقترح لك", color = Palette.FocusCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(title, color = Color.White, fontSize = if (compact) 19.sp else 25.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp)
-                if (focused) Text("تشغيل", color = Palette.FocusCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "مقترح لك",
+                    color = Palette.FocusCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = if (compact) 18.sp else 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = Palette.TextDim,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
