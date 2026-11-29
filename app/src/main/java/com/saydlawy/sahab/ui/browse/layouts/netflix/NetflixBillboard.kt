@@ -215,13 +215,11 @@ internal fun NetflixHeroInfo(
     val compact = formFactor == ScreenFormFactor.PHONE_PORTRAIT
     val titleSize = when (formFactor) {
         ScreenFormFactor.PHONE_PORTRAIT -> 24.sp
-        ScreenFormFactor.PHONE_LANDSCAPE -> 26.sp
         ScreenFormFactor.TABLET -> 30.sp
         ScreenFormFactor.TV -> 34.sp
     }
     val titleLineHeight = when (formFactor) {
         ScreenFormFactor.PHONE_PORTRAIT -> 30.sp
-        ScreenFormFactor.PHONE_LANDSCAPE -> 32.sp
         ScreenFormFactor.TABLET -> 36.sp
         ScreenFormFactor.TV -> 40.sp
     }
