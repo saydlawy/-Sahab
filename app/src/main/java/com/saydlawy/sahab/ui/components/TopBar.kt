@@ -112,7 +112,7 @@ fun BrandLogo(
                     Palette.LogoBright
                 } else {
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF3B82F6), Color(0xFF6366F1), Color(0xFF1D4ED8)),
+                        colors = listOf(Palette.Royal, Palette.FocusCyan, Palette.Royal.copy(alpha = 0.85f)),
                         start = Offset.Zero,
                         end = Offset(120f, 120f),
                     )
@@ -240,12 +240,11 @@ fun SahabTopBar(
     val displayMode = LocalDisplayMode.current
     val maxWidth = LocalWindowInfo.current.widthDp
     val customization = LocalThemeCustomization.current
-    val adaptiveOledNavigation = LocalThemePreferences.current.selectedThemeId == "oled_cinema" &&
-        displayMode != DisplayMode.PHONE_LANDSCAPE
+    val adaptiveOledNavigation = LocalThemePreferences.current.selectedThemeId == "oled_cinema"
     val showNavigation = showTabs && customization.isVisible("global_navigation") && !adaptiveOledNavigation
     val navigationPlacement = customization.componentPlacement["global_navigation"] ?: "center"
 
-    Box(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().background(Palette.CardSurface.copy(alpha = 0.82f))) {
         when (displayMode) {
             DisplayMode.TABLET_OR_TV -> {
                 val roomy = maxWidth >= 960.dp
@@ -325,35 +324,55 @@ fun SahabTopBar(
             }
 
             DisplayMode.PHONE_PORTRAIT -> {
+                val sectionTitle = when (current) {
+                    Routes.LIVE -> "البث المباشر"
+                    Routes.MOVIES -> "الأفلام"
+                    Routes.SERIES -> "المسلسلات"
+                    Routes.FAVORITES -> Ar.favorites
+                    Routes.INSTANT_WATCH -> "المشاهدة الفورية"
+                    Routes.SETTINGS -> "الإعدادات"
+                    else -> null
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 4.dp),
+                        .padding(top = 6.dp, bottom = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {
-                            GlassIconButton(Ic.Back, Ar.back, onBack, size = 36.dp)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        BrandMark(subtitle = "(Sahab IPTV)", logoSize = 34.dp, titleSize = 17)
-                        Spacer(Modifier.weight(1f))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            CompactTopBarInfo()
-                            TopBarProfileButton(
-                                active = current == Routes.SETTINGS,
-                                onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
-                                size = 34.dp,
+                            GlassIconButton(
+                                icon = Ic.Back,
+                                contentDescription = Ar.back,
+                                onClick = onBack,
+                                size = 36.dp,
+                                modifier = Modifier.align(Alignment.CenterStart),
                             )
                         }
+                        Box(Modifier.align(Alignment.Center)) {
+                            if (sectionTitle == null) {
+                                BrandMark(subtitle = null, logoSize = 30.dp, titleSize = 18)
+                            } else {
+                                Text(
+                                    text = sectionTitle,
+                                    color = Color.White,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        TopBarProfileButton(
+                            active = current == Routes.SETTINGS,
+                            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+                            size = 34.dp,
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
                     }
                     if (showNavigation) {
                         CinematicNavTabsRow(
@@ -369,6 +388,7 @@ fun SahabTopBar(
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.CardBorderIdle))
     }
 }
 

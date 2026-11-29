@@ -341,32 +341,18 @@ internal fun InstantWatchTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF05070C))
-            .padding(horizontal = horizontalPad, vertical = if (isTv || isLandscape) 8.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isTv || isLandscape) 8.dp else 10.dp),
+            .background(Palette.Bg),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        SahabTopBar(
+            current = Routes.INSTANT_WATCH,
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPad, vertical = if (isTv || isLandscape) 8.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTv || isLandscape) 8.dp else 10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "المشاهدة الفورية",
-                    color = Color.White,
-                    style = if (isLandscape && !isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onRefresh) { Text("تحديث", color = Palette.TextDim) }
-                TextButton(onClick = onBack) { Text("رجوع", color = Palette.Glow) }
-            }
-        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -456,8 +442,7 @@ internal fun InstantWatchTopBar(
                 )
             }
         }
-
-
+        }
     }
 }
 

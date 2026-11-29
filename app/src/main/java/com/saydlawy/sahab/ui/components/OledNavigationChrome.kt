@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,36 +52,51 @@ private val chromeTabs = listOf(
 internal fun OledNavigationChrome(current: String?, onTab: (String) -> Unit, mode: DisplayMode) {
     val activeTabFocus = remember(current) { FocusRequester() }
     if (mode == DisplayMode.PHONE_PORTRAIT) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(20.dp)).background(Palette.CardSurface)
-                .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(20.dp))
-                .focusGroup()
-                .focusRestorer()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Palette.CardSurface.copy(alpha = 0.96f)),
         ) {
-            chromeTabs.forEach { tab ->
-                ChromeTabItem(
-                    tab = tab,
-                    current = current,
-                    onTab = onTab,
-                    vertical = true,
-                    modifier = if (tab.route == current) Modifier.focusRequester(activeTabFocus) else Modifier,
-                )
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.CardBorderIdle))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(63.dp)
+                    .focusGroup()
+                    .focusRestorer()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                chromeTabs.forEach { tab ->
+                    ChromeTabItem(
+                        tab = tab,
+                        current = current,
+                        onTab = onTab,
+                        vertical = true,
+                        modifier = if (tab.route == current) Modifier.focusRequester(activeTabFocus) else Modifier,
+                    )
+                }
             }
         }
     } else {
-        Column(
-            modifier = Modifier.width(76.dp).fillMaxHeight().padding(horizontal = 8.dp, vertical = 24.dp)
-                .clip(RoundedCornerShape(18.dp)).background(Palette.CardSurface)
-                .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(18.dp))
-                .focusGroup()
-                .focusRestorer()
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        val isLandscapePhone = mode == DisplayMode.PHONE_LANDSCAPE
+        val railWidth = if (isLandscapePhone) 64.dp else 72.dp
+        Row(
+            modifier = Modifier
+                .width(railWidth)
+                .fillMaxHeight()
+                .background(Palette.CardSurface.copy(alpha = 0.96f)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusGroup()
+                    .focusRestorer()
+                    .padding(vertical = if (isLandscapePhone) 10.dp else 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (isLandscapePhone) 6.dp else 12.dp),
         ) {
             chromeTabs.forEach { tab ->
                 ChromeTabItem(
@@ -90,6 +107,8 @@ internal fun OledNavigationChrome(current: String?, onTab: (String) -> Unit, mod
                     modifier = if (tab.route == current) Modifier.focusRequester(activeTabFocus) else Modifier,
                 )
             }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.CardBorderIdle))
         }
     }
 }
