@@ -28,7 +28,7 @@ import com.saydlawy.sahab.R
 import com.saydlawy.sahab.data.ThemeCustomization
 import com.saydlawy.sahab.data.ThemePreferences
 
-private fun colorMapForTheme(themeId: String, oledAccentPreset: String = "oled_cyan"): Map<String, Color> {
+private fun colorMapForTheme(themeId: String, oledAccentPreset: String = "oled_cyan", oledBackgroundPreset: String = "bg_oled_black"): Map<String, Color> {
     val cosmic = mutableMapOf(
         "DeepBlue" to Color(0xFF0B0F24), "TextMuted" to Color(0xFF94A3B8),
         "CinematicBg" to Color(0xFF0B0D17), "CinematicBgSecondary" to Color(0xFF101322),
@@ -54,7 +54,7 @@ private fun colorMapForTheme(themeId: String, oledAccentPreset: String = "oled_c
         "OsdOnSurface" to Color(0xFFE7DEFA), "OsdOnSurfaceVariant" to Color(0xFFCFC2D7),
         "OsdOutline" to Color(0xFF988CA0), "OsdOutlineVariant" to Color(0xFF4C4354),
     )
-    applyOledCinemaTokens(cosmic, oledAccentPreset)
+    applyOledCinemaTokens(cosmic, oledAccentPreset, oledBackgroundPreset)
     return cosmic
 }
 
@@ -73,7 +73,7 @@ private fun parseThemeColor(value: String): Color? {
 
 private fun resolvedColors(settings: ThemePreferences): Map<String, Color> {
     val id = settings.selectedThemeId
-    val base = colorMapForTheme(id, settings.oledAccentPreset).toMutableMap()
+    val base = colorMapForTheme(id, settings.oledAccentPreset, settings.oledBackgroundPreset).toMutableMap()
     settings.customization(id).colorOverrides.forEach { (key, value) ->
         parseThemeColor(value)?.let { color -> if (key in base) base[key] = color }
     }

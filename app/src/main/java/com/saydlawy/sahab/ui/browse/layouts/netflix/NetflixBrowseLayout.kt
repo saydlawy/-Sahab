@@ -192,7 +192,7 @@ internal fun NetflixBrowseLayout(
                             onToggleFavorite = callbacks.onToggleFavorite,
                             modifier = Modifier
                                 .fillMaxWidth(if (isPhone) 1f else 0.56f)
-                                .padding(top = 4.dp, bottom = 2.dp),
+                                .padding(top = if (isPhone) 216.dp else 4.dp, bottom = 2.dp),
                         )
                     }
                 }

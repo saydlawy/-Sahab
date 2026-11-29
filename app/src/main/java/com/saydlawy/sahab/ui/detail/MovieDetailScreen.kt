@@ -78,7 +78,6 @@ import com.saydlawy.sahab.util.Ar
 import com.saydlawy.sahab.util.RatingSanitizer
 import com.saydlawy.sahab.util.formatDuration
 
-private val NetflixRed = Color(0xFFE50914)
 private val NetflixMatchGreen = Color(0xFF46D369)
 
 @Composable
@@ -270,7 +269,7 @@ private fun MovieNetflixContent(
                     onPlay = onPlay,
                     modifier = Modifier
                         .fillMaxWidth(if (isPortrait) 1f else 0.58f)
-                        .padding(top = if (isPortrait) 110.dp else 8.dp),
+                        .padding(top = if (isPortrait) 220.dp else 8.dp),
                 )
             }
 
@@ -283,7 +282,7 @@ private fun MovieNetflixContent(
                     val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DotTitle("بوسترات الفيلم", NetflixRed, fontSize = 15.sp)
+                        DotTitle("بوسترات الفيلم", Palette.Royal, fontSize = 15.sp)
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(horizontal = 2.dp),
@@ -333,14 +332,16 @@ private fun MovieNetflixContent(
                         shape = RoundedCornerShape(16.dp),
                         padding = 16.dp,
                     ) {
-                        AiStoryPlotSection(
-                            plot = details.plot,
-                            emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
-                            aiState = aiState,
-                            onGenerateStory = onGenerateStory,
-                            plotFontSizeSp = 13,
-                            plotLineHeightSp = 21,
-                        )
+                        if (details.plot.isBlank()) {
+                            AiStoryPlotSection(
+                                plot = "",
+                                emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
+                                aiState = aiState,
+                                onGenerateStory = onGenerateStory,
+                                plotFontSizeSp = 13,
+                                plotLineHeightSp = 21,
+                            )
+                        }
                         if (details.director.isNotBlank() || details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
                             Spacer(Modifier.height(12.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -380,7 +381,7 @@ private fun MovieHeroBackdrop(
                 Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxWidth(if (compact) 1f else 0.68f)
-                    .fillMaxHeight(if (compact) 0.42f else 0.72f)
+                    .then(if (compact) Modifier.height(230.dp) else Modifier.fillMaxHeight(0.72f))
                     .graphicsLayer { alpha = clampedAlpha },
             ) {
                 val isTv = com.saydlawy.sahab.ui.LocalIsTv.current
@@ -409,15 +410,15 @@ private fun MovieHeroBackdrop(
                 }
 
                 val sideStops = if (rtl) {
-                    arrayOf(0.0f to bg.copy(alpha = 0.28f), 0.14f to Color.Transparent, 0.70f to bg.copy(alpha = 0.68f), 1.0f to bg)
+                    arrayOf(0.0f to bg.copy(alpha = 0.14f), 0.12f to Color.Transparent, 0.72f to bg.copy(alpha = 0.48f), 1.0f to bg)
                 } else {
-                    arrayOf(0.0f to bg, 0.30f to bg.copy(alpha = 0.68f), 0.86f to Color.Transparent, 1.0f to bg.copy(alpha = 0.28f))
+                    arrayOf(0.0f to bg, 0.28f to bg.copy(alpha = 0.48f), 0.88f to Color.Transparent, 1.0f to bg.copy(alpha = 0.14f))
                 }
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
-                            if (compact) Brush.horizontalGradient(listOf(bg.copy(alpha = 0.25f), bg.copy(alpha = 0.25f)))
+                            if (compact) Brush.verticalGradient(listOf(Color.Transparent, bg.copy(alpha = 0.18f)))
                             else Brush.horizontalGradient(colorStops = sideStops),
                         ),
                 )
@@ -463,20 +464,6 @@ private fun MovieHeroInfoBlock(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(NetflixRed)
-                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
-            ) {
-                Text("N", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            }
-            Text(
-                text = "فيلم سينمائي",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
             qualityOf(details.name)?.let { q ->
                 Tag(q, if (q == "4K") Palette.Gold else Palette.Glow, fontSize = 10.sp)
             }
@@ -525,10 +512,10 @@ private fun MovieHeroInfoBlock(
         if (details.plot.isNotBlank()) {
             Text(
                 text = details.plot,
-                color = Color.White.copy(alpha = 0.88f),
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-                maxLines = 3,
+                color = Color.White.copy(alpha = 0.90f),
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
         }

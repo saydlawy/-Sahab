@@ -21,6 +21,7 @@ data class ThemeCustomization(
 data class ThemePreferences(
     val selectedThemeId: String = "oled_cinema",
     val oledAccentPreset: String = "oled_cyan",
+    val oledBackgroundPreset: String = "bg_oled_black",
     val customizations: Map<String, ThemeCustomization> = emptyMap(),
 ) {
     fun customization(themeId: String = selectedThemeId): ThemeCustomization =

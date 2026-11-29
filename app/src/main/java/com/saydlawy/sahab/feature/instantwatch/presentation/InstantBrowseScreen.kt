@@ -219,7 +219,7 @@ internal fun InstantBrowseScreen(
                             onClick = { sortOption = opt },
                             label = { Text(opt.label) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Palette.Gold,
+                                selectedContainerColor = Palette.FocusCyan,
                                 selectedLabelColor = Palette.CinematicBg,
                                 containerColor = Palette.CardSurfaceElevated,
                                 labelColor = Palette.Text,

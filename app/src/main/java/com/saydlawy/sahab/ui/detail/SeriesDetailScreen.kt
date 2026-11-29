@@ -92,7 +92,6 @@ import com.saydlawy.sahab.util.Ar
 import com.saydlawy.sahab.util.RatingSanitizer
 import com.saydlawy.sahab.util.userMessage
 
-private val NetflixRed = Color(0xFFE50914)
 private val NetflixMatchGreen = Color(0xFF46D369)
 
 @Composable
@@ -310,7 +309,7 @@ private fun SeriesNetflixContent(
                     onPlay = onPlay,
                     modifier = Modifier
                         .fillMaxWidth(if (isPortrait) 1f else 0.58f)
-                        .padding(top = if (isPortrait) 110.dp else 8.dp),
+                        .padding(top = if (isPortrait) 220.dp else 8.dp),
                 )
             }
 
@@ -341,7 +340,7 @@ private fun SeriesNetflixContent(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DotTitle(
                         text = if (season != null) "${Ar.season(season)}  •  ${visibleEpisodes.size} حلقة" else Ar.seriesSub,
-                        dot = NetflixRed,
+                        dot = Palette.Royal,
                         fontSize = 16.sp,
                     )
 
@@ -408,14 +407,16 @@ private fun SeriesNetflixContent(
                         shape = RoundedCornerShape(16.dp),
                         padding = 16.dp,
                     ) {
-                        AiStoryPlotSection(
-                            plot = details.plot,
-                            emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
-                            aiState = aiState,
-                            onGenerateStory = onGenerateStory,
-                            plotFontSizeSp = 13,
-                            plotLineHeightSp = 21,
-                        )
+                        if (details.plot.isBlank()) {
+                            AiStoryPlotSection(
+                                plot = "",
+                                emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
+                                aiState = aiState,
+                                onGenerateStory = onGenerateStory,
+                                plotFontSizeSp = 13,
+                                plotLineHeightSp = 21,
+                            )
+                        }
                         if (details.castMembers.isNotEmpty()) {
                             Spacer(Modifier.height(12.dp))
                             CastMembersRow(members = details.castMembers)
@@ -463,7 +464,7 @@ private fun SeriesHeroBackdrop(
                 Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxWidth(if (compact) 1f else 0.68f)
-                    .fillMaxHeight(if (compact) 0.42f else 0.72f)
+                    .then(if (compact) Modifier.height(230.dp) else Modifier.fillMaxHeight(0.72f))
                     .graphicsLayer { alpha = clampedAlpha },
             ) {
                 val isTv = com.saydlawy.sahab.ui.LocalIsTv.current
@@ -492,15 +493,15 @@ private fun SeriesHeroBackdrop(
                 }
 
                 val sideStops = if (rtl) {
-                    arrayOf(0.0f to bg.copy(alpha = 0.28f), 0.14f to Color.Transparent, 0.70f to bg.copy(alpha = 0.68f), 1.0f to bg)
+                    arrayOf(0.0f to bg.copy(alpha = 0.14f), 0.12f to Color.Transparent, 0.72f to bg.copy(alpha = 0.48f), 1.0f to bg)
                 } else {
-                    arrayOf(0.0f to bg, 0.30f to bg.copy(alpha = 0.68f), 0.86f to Color.Transparent, 1.0f to bg.copy(alpha = 0.28f))
+                    arrayOf(0.0f to bg, 0.28f to bg.copy(alpha = 0.48f), 0.88f to Color.Transparent, 1.0f to bg.copy(alpha = 0.14f))
                 }
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
-                            if (compact) Brush.horizontalGradient(listOf(bg.copy(alpha = 0.25f), bg.copy(alpha = 0.25f)))
+                            if (compact) Brush.verticalGradient(listOf(Color.Transparent, bg.copy(alpha = 0.18f)))
                             else Brush.horizontalGradient(colorStops = sideStops),
                         ),
                 )
@@ -546,20 +547,6 @@ private fun SeriesHeroInfoBlock(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(NetflixRed)
-                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
-            ) {
-                Text("N", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            }
-            Text(
-                text = "مسلسل",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
             qualityOf(details.name)?.let { q ->
                 Tag(q, if (q == "4K") Palette.Gold else Palette.Glow, fontSize = 10.sp)
             }
@@ -605,10 +592,10 @@ private fun SeriesHeroInfoBlock(
         if (details.plot.isNotBlank()) {
             Text(
                 text = details.plot,
-                color = Color.White.copy(alpha = 0.88f),
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
-                maxLines = 3,
+                color = Color.White.copy(alpha = 0.90f),
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -680,13 +667,13 @@ private fun SeasonPillTab(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     val bgColor = when {
-        selected -> NetflixRed
+        selected -> Palette.Royal
         focused -> Color.White.copy(alpha = 0.25f)
         else -> Color.White.copy(alpha = 0.10f)
     }
     val borderColor = when {
         focused -> Color.White
-        selected -> NetflixRed
+        selected -> Palette.Royal
         else -> Color.White.copy(alpha = 0.22f)
     }
 
@@ -745,7 +732,7 @@ private fun EpisodeNumberedSlideCard(
         Box(Modifier.padding(bottom = 4.dp)) {
             Text(
                 text = "$number",
-                color = if (focused) NetflixRed else Color.White.copy(alpha = 0.80f),
+                color = if (focused) Palette.Royal else Color.White.copy(alpha = 0.80f),
                 fontSize = 46.sp,
                 fontWeight = FontWeight.Black,
             )
@@ -849,7 +836,7 @@ internal fun DetailPillButton(
     val shape = RoundedCornerShape(8.dp)
     val bgColor = when {
         primary && focused -> Color(0xFFFF1F2C)
-        primary -> NetflixRed
+        primary -> Palette.Royal
         focused -> Color.White.copy(alpha = 0.28f)
         else -> Color.White.copy(alpha = 0.14f)
     }

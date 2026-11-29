@@ -58,31 +58,97 @@ val OledAccentPresets: List<OledAccentPreset> = listOf(
 fun oledAccentPresetFor(id: String): OledAccentPreset =
     OledAccentPresets.firstOrNull { it.id == id } ?: OledAccentPresets.first()
 
-fun applyOledCinemaTokens(base: MutableMap<String, Color>, accentPresetId: String) {
+data class OledBackgroundPreset(
+    val id: String,
+    val nameAr: String,
+    val bg: Color,
+    val bgSecondary: Color,
+    val surface: Color,
+    val surfaceElevated: Color,
+    val border: Color,
+)
+
+val OledBackgroundPresets: List<OledBackgroundPreset> = listOf(
+    OledBackgroundPreset(
+        id = "bg_oled_black",
+        nameAr = "أسود OLED",
+        bg = Color.Black,
+        bgSecondary = Color(0xFF050507),
+        surface = Color(0xFF0A0A0D),
+        surfaceElevated = Color(0xFF14141A),
+        border = Color(0xFF1F1F29),
+    ),
+    OledBackgroundPreset(
+        id = "bg_midnight_navy",
+        nameAr = "كحلي ليلي",
+        bg = Color(0xFF070B16),
+        bgSecondary = Color(0xFF0B1120),
+        surface = Color(0xFF111827),
+        surfaceElevated = Color(0xFF1B2436),
+        border = Color(0xFF273449),
+    ),
+    OledBackgroundPreset(
+        id = "bg_charcoal",
+        nameAr = "فحمي داكن",
+        bg = Color(0xFF101216),
+        bgSecondary = Color(0xFF15181E),
+        surface = Color(0xFF1B1F27),
+        surfaceElevated = Color(0xFF242A35),
+        border = Color(0xFF323946),
+    ),
+    OledBackgroundPreset(
+        id = "bg_cinema_blue",
+        nameAr = "أزرق سينمائي",
+        bg = Color(0xFF06111F),
+        bgSecondary = Color(0xFF0A192D),
+        surface = Color(0xFF0F223A),
+        surfaceElevated = Color(0xFF172E4C),
+        border = Color(0xFF234166),
+    ),
+    OledBackgroundPreset(
+        id = "bg_dark_violet",
+        nameAr = "بنفسجي ليلي",
+        bg = Color(0xFF0E0918),
+        bgSecondary = Color(0xFF140E24),
+        surface = Color(0xFF1B1430),
+        surfaceElevated = Color(0xFF261D42),
+        border = Color(0xFF382C5C),
+    ),
+)
+
+fun oledBackgroundPresetFor(id: String): OledBackgroundPreset =
+    OledBackgroundPresets.firstOrNull { it.id == id } ?: OledBackgroundPresets.first()
+
+fun applyOledCinemaTokens(
+    base: MutableMap<String, Color>,
+    accentPresetId: String,
+    backgroundPresetId: String = "bg_oled_black",
+) {
     val preset = oledAccentPresetFor(accentPresetId)
-    base["DeepBlue"] = Color.Black
-    base["CinematicBg"] = Color.Black
-    base["CinematicBgSecondary"] = Color(0xFF050507)
-    base["BgTop"] = Color.Black
-    base["CardSurface"] = Color(0xFF0A0A0D)
-    base["CardSurfaceElevated"] = Color(0xFF14141A)
-    base["CardBorderIdle"] = Color(0xFF1F1F29)
+    val bg = oledBackgroundPresetFor(backgroundPresetId)
+    base["DeepBlue"] = bg.bg
+    base["CinematicBg"] = bg.bg
+    base["CinematicBgSecondary"] = bg.bgSecondary
+    base["BgTop"] = bg.bg
+    base["CardSurface"] = bg.surface
+    base["CardSurfaceElevated"] = bg.surfaceElevated
+    base["CardBorderIdle"] = bg.border
     base["Royal"] = preset.accent
     base["Blue"] = preset.glow
     base["FocusCyan"] = preset.focus
     base["FocusBlueGlow"] = preset.focus
     base["Glow"] = preset.glow
-    base["Glass"] = Color(0xE60A0A0D)
-    base["GlassStrong"] = Color(0xF50A0A0D)
-    base["GlassBorder"] = Color(0xFF1F1F29)
-    base["InputBg"] = Color(0xFF0A0A0D)
-    base["DialogBg"] = Color(0xF50A0A0D)
+    base["Glass"] = bg.surface.copy(alpha = 0.90f)
+    base["GlassStrong"] = bg.surface.copy(alpha = 0.96f)
+    base["GlassBorder"] = bg.border
+    base["InputBg"] = bg.surface
+    base["DialogBg"] = bg.surface.copy(alpha = 0.96f)
     base["ProgressStart"] = preset.focus
-    base["OsdSurfaceLowest"] = Color.Black
-    base["OsdSurfaceLow"] = Color(0xFF0A0A0D)
-    base["OsdSurfaceContainer"] = Color(0xFF0A0A0D)
-    base["OsdSurfaceHigh"] = Color(0xFF14141A)
-    base["OsdSurfaceHighest"] = Color(0xFF14141A)
+    base["OsdSurfaceLowest"] = bg.bg
+    base["OsdSurfaceLow"] = bg.surface
+    base["OsdSurfaceContainer"] = bg.surface
+    base["OsdSurfaceHigh"] = bg.surfaceElevated
+    base["OsdSurfaceHighest"] = bg.surfaceElevated
     base["OsdPrimaryContainer"] = preset.accent
     base["OsdCyan"] = preset.focus
 }

@@ -43,7 +43,7 @@ internal fun SectionHeader(
     title: String,
     horizontalPad: Dp,
     subtitle: String? = null,
-    accentColor: Color = Palette.Gold,
+    accentColor: Color = Palette.FocusCyan,
 ) {
     Column(modifier = Modifier.padding(horizontal = horizontalPad)) {
         Row(
@@ -92,7 +92,7 @@ internal fun MediaCarouselSection(
             title = title,
             horizontalPad = horizontalPad,
             subtitle = subtitle,
-            accentColor = if (showRank) Palette.FocusCyan else Palette.Gold,
+            accentColor = Palette.FocusCyan,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(

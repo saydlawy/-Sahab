@@ -152,7 +152,7 @@ internal fun TopTenDetailedCarouselSection(
 ) {
     val cardW = if (isTv) 320.dp else 284.dp
     Column(modifier = Modifier.fillMaxWidth()) {
-        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Palette.Gold)
+        SectionHeader(title = title, horizontalPad = horizontalPad, subtitle = subtitle, accentColor = Palette.FocusCyan)
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = horizontalPad),
@@ -236,7 +236,7 @@ internal fun CollectionsCarouselSection(
             title = "سلاسل الأفلام الشهيرة",
             subtitle = "شاهد كل أجزاء السلسلة بالترتيب",
             horizontalPad = horizontalPad,
-            accentColor = Palette.Gold,
+            accentColor = Palette.FocusCyan,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
@@ -369,7 +369,7 @@ internal fun GenresCarouselSection(
             title = "تصفّح حسب التصنيف",
             subtitle = "أفلام ومسلسلات حسب نوعك المفضل",
             horizontalPad = horizontalPad,
-            accentColor = Palette.Gold,
+            accentColor = Palette.FocusCyan,
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(

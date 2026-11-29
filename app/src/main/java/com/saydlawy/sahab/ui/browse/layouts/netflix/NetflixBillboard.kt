@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.data.Poster
 import com.saydlawy.sahab.ui.DisplayMode
+import com.saydlawy.sahab.ui.LocalAdaptiveWindowInfo
 import com.saydlawy.sahab.ui.LocalDisplayMode
+import com.saydlawy.sahab.ui.ScreenFormFactor
 import com.saydlawy.sahab.ui.LocalIsTv
 import com.saydlawy.sahab.ui.browse.FocusedPosterDetails
 import com.saydlawy.sahab.ui.browse.layouts.prime.formatHeroRuntime
@@ -55,8 +57,6 @@ import com.saydlawy.sahab.ui.theme.Palette
 import com.saydlawy.sahab.util.Ar
 import com.saydlawy.sahab.util.RatingSanitizer
 
-private val NetflixRed = Color(0xFFE50914)
-private val NetflixMatchGreen = Color(0xFF46D369)
 
 /** Full-bleed Netflix TV Hero backdrop fading toward the START/bottom title block and during scroll. */
 @Composable
@@ -76,7 +76,7 @@ internal fun NetflixBackdrop(
                 Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxWidth(if (compact) 1f else 0.68f)
-                    .fillMaxHeight(if (compact) 0.44f else 0.72f)
+                    .then(if (compact) Modifier.height(230.dp) else Modifier.fillMaxHeight(0.72f))
                     .graphicsLayer { alpha = clampedAlpha },
             ) {
                 if (details != null) {
@@ -105,31 +105,31 @@ internal fun NetflixBackdrop(
                     }
                 }
                 val sideStops = if (rtl) {
-                    arrayOf(0.0f to bg.copy(alpha = 0.35f), 0.14f to Color.Transparent, 0.70f to bg.copy(alpha = 0.68f), 1.0f to bg)
+                    arrayOf(0.0f to bg.copy(alpha = 0.18f), 0.12f to Color.Transparent, 0.72f to bg.copy(alpha = 0.52f), 1.0f to bg)
                 } else {
-                    arrayOf(0.0f to bg, 0.30f to bg.copy(alpha = 0.68f), 0.86f to Color.Transparent, 1.0f to bg.copy(alpha = 0.35f))
+                    arrayOf(0.0f to bg, 0.28f to bg.copy(alpha = 0.52f), 0.88f to Color.Transparent, 1.0f to bg.copy(alpha = 0.18f))
                 }
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
-                            if (compact) Brush.horizontalGradient(listOf(bg.copy(alpha = 0.32f), bg.copy(alpha = 0.32f)))
+                            if (compact) Brush.verticalGradient(listOf(Color.Transparent, bg.copy(alpha = 0.22f)))
                             else Brush.horizontalGradient(colorStops = sideStops),
                         ),
                 )
             }
         }
-        // تدرج علوي ناعم يفصل شريط التصنيفات عن الوجوه + تدرج سفلي لدمج البانر مع الصفوف
+        // تدرج علوي خفيف + تدرج سفلي سينمائي يبرز الصورة ويدمجها مع الصفوف
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to bg.copy(alpha = 0.72f),
-                            0.14f to bg.copy(alpha = 0.18f),
-                            0.36f to Color.Transparent,
-                            if (compact) 0.44f to bg else 0.64f to bg.copy(alpha = 0.94f),
+                            0.0f to bg.copy(alpha = 0.48f),
+                            0.14f to bg.copy(alpha = 0.10f),
+                            0.38f to Color.Transparent,
+                            if (compact) 0.46f to bg else 0.68f to bg.copy(alpha = 0.92f),
                             1.0f to bg,
                         ),
                     ),
@@ -158,7 +158,7 @@ private fun NetflixHeroButton(
     val shape = RoundedCornerShape(8.dp)
     val bgColor = when {
         primary && focused -> Color(0xFFFF1F2C)
-        primary -> NetflixRed
+        primary -> Palette.Royal
         focused -> Color.White.copy(alpha = 0.28f)
         else -> Color.White.copy(alpha = 0.14f)
     }
@@ -211,33 +211,28 @@ internal fun NetflixHeroInfo(
     modifier: Modifier = Modifier,
 ) {
     val item = details ?: return
-    val compact = LocalDisplayMode.current == DisplayMode.PHONE_PORTRAIT
+    val formFactor = LocalAdaptiveWindowInfo.current.formFactor
+    val compact = formFactor == ScreenFormFactor.PHONE_PORTRAIT
+    val titleSize = when (formFactor) {
+        ScreenFormFactor.PHONE_PORTRAIT -> 24.sp
+        ScreenFormFactor.TABLET -> 30.sp
+        ScreenFormFactor.TV -> 34.sp
+    }
+    val titleLineHeight = when (formFactor) {
+        ScreenFormFactor.PHONE_PORTRAIT -> 30.sp
+        ScreenFormFactor.TABLET -> 36.sp
+        ScreenFormFactor.TV -> 40.sp
+    }
     val cleanRating = RatingSanitizer.format(item.rating)
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(NetflixRed)
-                    .padding(horizontal = 6.dp, vertical = 1.5.dp),
-            ) {
-                Text("N", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            }
-            Text(
-                text = if (series) "سلسلة مميزة" else "فيلم سينمائي",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-            )
-        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
         Text(
             text = item.poster.name,
             color = Color.White,
-            fontSize = if (compact) 19.sp else 23.sp,
+            fontSize = titleSize,
+            lineHeight = titleLineHeight,
             fontWeight = FontWeight.Black,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         val metaParts = listOf(
@@ -246,23 +241,40 @@ internal fun NetflixHeroInfo(
             formatHeroRuntime(item.runtime),
         ).filter { it.isNotBlank() }
         if (cleanRating.isNotBlank() || metaParts.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (cleanRating.isNotBlank()) {
-                    Text(
-                        text = "تقييم $cleanRating",
-                        color = NetflixMatchGreen,
-                        fontSize = if (compact) 12.sp else 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Palette.Gold.copy(alpha = 0.16f))
+                            .border(1.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "★ $cleanRating",
+                            color = Palette.Gold,
+                            fontSize = if (compact) 11.sp else 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                 }
-                if (metaParts.isNotEmpty()) {
-                    Text(
-                        text = metaParts.joinToString("  •  "),
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = if (compact) 11.sp else 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                metaParts.forEach { part ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Palette.CardSurfaceElevated.copy(alpha = 0.80f))
+                            .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = part,
+                            color = Palette.Text,
+                            fontSize = if (compact) 10.5.sp else 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

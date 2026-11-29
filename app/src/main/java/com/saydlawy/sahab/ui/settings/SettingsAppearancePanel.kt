@@ -53,6 +53,7 @@ import com.saydlawy.sahab.ui.components.GlassPanel
 import com.saydlawy.sahab.ui.components.Tag
 import com.saydlawy.sahab.ui.focus.restorableFocus
 import com.saydlawy.sahab.ui.theme.OledAccentPresets
+import com.saydlawy.sahab.ui.theme.OledBackgroundPresets
 import com.saydlawy.sahab.ui.theme.Palette
 import kotlinx.coroutines.launch
 
@@ -125,6 +126,46 @@ internal fun SettingsAppearancePanel(container: AppContainer) {
                                     Text(
                                         text = preset.nameAr,
                                         color = if (selectedAccent) Color.White else Palette.TextDim,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    DotTitle("لون الخلفية", Palette.Glow, fontSize = 15.sp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OledBackgroundPresets.forEach { bgPreset ->
+                            val selectedBg = saved.oledBackgroundPreset == bgPreset.id
+                            GlassCard(
+                                onClick = { scope.launch { prefs.setOledBackgroundPreset(bgPreset.id) } },
+                                selected = selectedBg,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .restorableFocus(Routes.SETTINGS, "settings_oled_bg_${bgPreset.id}"),
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(bgPreset.bg)
+                                            .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                                    )
+                                    Text(
+                                        text = bgPreset.nameAr,
+                                        color = if (selectedBg) Color.White else Palette.TextDim,
                                         fontSize = 10.sp,
                                         maxLines = 1,
                                     )

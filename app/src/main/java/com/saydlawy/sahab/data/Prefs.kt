@@ -571,6 +571,18 @@ class Prefs @JvmOverloads constructor(
         }
     }
 
+    suspend fun setOledBackgroundPreset(presetId: String) {
+        store.edit { preferences ->
+            val current = preferences[Keys.ThemePreferencesKey]
+                ?.let { raw -> runCatching { json.decodeFromString(ThemePreferences.serializer(), raw) }.getOrNull() }
+                ?: ThemePreferences()
+            preferences[Keys.ThemePreferencesKey] = json.encodeToString(
+                ThemePreferences.serializer(),
+                current.copy(oledBackgroundPreset = presetId),
+            )
+        }
+    }
+
     suspend fun setThemeCustomization(themeId: String, customization: ThemeCustomization) {
         updateThemeCustomization(themeId) { customization }
     }
