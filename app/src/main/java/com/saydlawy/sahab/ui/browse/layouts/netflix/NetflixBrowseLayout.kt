@@ -95,7 +95,7 @@ internal fun NetflixBrowseLayout(
         (state.selectedId != null && state.selectedId != ALL_CAT_ID)
 
     Box(Modifier.fillMaxSize().background(Palette.CinematicBg)) {
-        if (!showGrid) {
+        if (!showGrid && !isPhone) {
             NetflixBackdropHost(
                 focusedDetailsFlow = focusedDetailsFlow,
                 fallbackPoster = fallbackHeroPoster,
@@ -181,19 +181,53 @@ internal fun NetflixBrowseLayout(
             ) {
                 if (fallbackHeroPoster != null) {
                     item(key = "nf_hero_header") {
-                        NetflixHeroHeaderHost(
-                            screenKey = route,
-                            focusedDetailsFlow = focusedDetailsFlow,
-                            fallbackPoster = fallbackHeroPoster,
-                            series = series,
-                            favoriteIds = favoriteIds,
-                            hasRecents = screenRecents.isNotEmpty(),
-                            onOpen = callbacks.onOpenPoster,
-                            onToggleFavorite = callbacks.onToggleFavorite,
-                            modifier = Modifier
-                                .fillMaxWidth(if (isPhone) 1f else 0.56f)
-                                .padding(top = if (isPhone) 216.dp else 4.dp, bottom = 2.dp),
-                        )
+                        if (isPhone) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(210.dp)
+                                        .clip(RoundedCornerShape(14.dp)),
+                                ) {
+                                    NetflixBackdropHost(
+                                        focusedDetailsFlow = focusedDetailsFlow,
+                                        fallbackPoster = fallbackHeroPoster,
+                                        listState = listState,
+                                        showGrid = showGrid,
+                                    )
+                                }
+                                NetflixHeroHeaderHost(
+                                    screenKey = route,
+                                    focusedDetailsFlow = focusedDetailsFlow,
+                                    fallbackPoster = fallbackHeroPoster,
+                                    series = series,
+                                    favoriteIds = favoriteIds,
+                                    hasRecents = screenRecents.isNotEmpty(),
+                                    onOpen = callbacks.onOpenPoster,
+                                    onToggleFavorite = callbacks.onToggleFavorite,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 2.dp),
+                                )
+                            }
+                        } else {
+                            NetflixHeroHeaderHost(
+                                screenKey = route,
+                                focusedDetailsFlow = focusedDetailsFlow,
+                                fallbackPoster = fallbackHeroPoster,
+                                series = series,
+                                favoriteIds = favoriteIds,
+                                hasRecents = screenRecents.isNotEmpty(),
+                                onOpen = callbacks.onOpenPoster,
+                                onToggleFavorite = callbacks.onToggleFavorite,
+                                modifier = Modifier
+                                    .fillMaxWidth(0.56f)
+                                    .padding(top = 4.dp, bottom = 2.dp),
+                            )
+                        }
                     }
                 }
                 if (screenRecents.isNotEmpty()) {

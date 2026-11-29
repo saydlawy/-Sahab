@@ -171,7 +171,7 @@ internal fun PrimeCategoryTabs(
                 PrimeCategoryPill(
                     label = Ar.all,
                     icon = Ic.FolderGrid,
-                    accent = Color(0xFF8E45FF),
+                    accent = Palette.Royal,
                     selected = selectedId == ALL_CAT_ID || selectedId == null,
                     onClick = { onSelect(ALL_CAT_ID) },
                     modifier = Modifier.restorableFocus(screenKey, "prime_cat_$ALL_CAT_ID"),

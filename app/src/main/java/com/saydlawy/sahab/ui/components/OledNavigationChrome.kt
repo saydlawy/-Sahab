@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.ui.DisplayMode
@@ -104,18 +105,22 @@ private fun ChromeTabItem(
     val selected = current == tab.route
     var focused by remember { mutableStateOf(false) }
     val bgColor = when {
-        focused -> Palette.CardSurfaceElevated
-        selected -> Palette.CardSurfaceElevated.copy(alpha = 0.7f)
+        focused -> Palette.FocusCyan.copy(alpha = 0.24f)
+        selected -> Palette.FocusCyan.copy(alpha = 0.16f)
         else -> Color.Transparent
     }
-    val tint = if (focused || selected) Palette.FocusCyan else Palette.TextMuted
+    val iconTint = if (focused || selected) Palette.FocusCyan else Palette.TextMuted
+    val textTint = if (focused || selected) Color.White else Palette.TextMuted
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(bgColor)
             .then(
-                if (focused) Modifier.border(1.5.dp, Palette.FocusCyan, RoundedCornerShape(12.dp))
-                else Modifier,
+                when {
+                    focused -> Modifier.border(1.5.dp, Palette.FocusCyan, RoundedCornerShape(12.dp))
+                    selected -> Modifier.border(1.dp, Palette.FocusCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    else -> Modifier
+                },
             )
             .onFocusChanged { focused = it.isFocused }
             .clickable { onTab(tab.route) }
@@ -123,7 +128,15 @@ private fun ChromeTabItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        SahabIcon(tab.icon, tab.label, Modifier.size(if (vertical) 20.dp else 22.dp), tint)
-        if (vertical) Text(tab.label, color = tint, fontSize = 9.sp, maxLines = 1)
+        SahabIcon(tab.icon, tab.label, Modifier.size(if (vertical) 20.dp else 22.dp), iconTint)
+        if (vertical) {
+            Text(
+                text = tab.label,
+                color = textTint,
+                fontSize = 10.sp,
+                fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+            )
+        }
     }
 }
