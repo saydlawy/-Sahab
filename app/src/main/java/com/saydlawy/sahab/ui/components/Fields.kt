@@ -104,7 +104,7 @@ fun GlassTextField(
 
     val textStyle = TextStyle(
         color = Palette.Text,
-        fontSize = 16.sp,
+        fontSize = btfSize,
         fontWeight = FontWeight.Medium,
         fontFamily = CairoFamily,
         textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
@@ -143,7 +143,6 @@ fun GlassTextField(
             val btfSize = if (LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE) 12.sp else 13.sp
             BasicTextField(
                 value = tfv,
-                textStyle = TextStyle(color = Palette.Text, fontSize = btfSize),
                 onValueChange = { next: androidx.compose.ui.text.input.TextFieldValue ->
                     if (next.text != tfv.text) editedWhileFocused = true
                     tfv = next
