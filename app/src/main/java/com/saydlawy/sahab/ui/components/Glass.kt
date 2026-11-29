@@ -1,4 +1,6 @@
 package com.saydlawy.sahab.ui.components
+import com.saydlawy.sahab.ui.DisplayMode
+import com.saydlawy.sahab.ui.LocalDisplayMode
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing

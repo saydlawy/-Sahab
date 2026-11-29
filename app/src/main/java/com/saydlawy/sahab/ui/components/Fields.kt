@@ -1,4 +1,6 @@
 package com.saydlawy.sahab.ui.components
+import com.saydlawy.sahab.ui.DisplayMode
+import com.saydlawy.sahab.ui.LocalDisplayMode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,7 +143,7 @@ fun GlassTextField(
             val btfSize = if (LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE) 12.sp else 13.sp
             BasicTextField(
                 value = tfv,
-                textStyle = LocalTextStyle.current.copy(color = Palette.Text, fontSize = btfSize),
+                textStyle = TextStyle(color = Palette.Text, fontSize = btfSize),
                 onValueChange = { next ->
                     if (next.text != tfv.text) editedWhileFocused = true
                     tfv = next

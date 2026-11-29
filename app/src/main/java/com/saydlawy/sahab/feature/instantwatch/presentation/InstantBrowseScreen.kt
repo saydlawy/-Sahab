@@ -1,4 +1,8 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.unit.sp
+import com.saydlawy.sahab.ui.DisplayMode
+import com.saydlawy.sahab.ui.LocalDisplayMode
 
 import com.saydlawy.sahab.ui.theme.Palette
 import androidx.activity.compose.BackHandler
@@ -187,9 +191,10 @@ internal fun InstantBrowseScreen(
 
         // Filter & Sort Bar
         if (supportsTypeTabs || supportsSort) {
-            val pillHPad = if (isTv || isLandscape) 12.dp else 16.dp
-            val pillVPad = if (isTv || isLandscape) 6.dp else 8.dp
-            val pillFont = if (isTv || isLandscape) 12.sp else 13.sp
+            val isCompactPill = LocalDisplayMode.current == DisplayMode.PHONE_LANDSCAPE || LocalDisplayMode.current == DisplayMode.TABLET_OR_TV
+            val pillHPad = if (isTv || isCompactPill) 12.dp else 16.dp
+            val pillVPad = if (isTv || isCompactPill) 6.dp else 8.dp
+            val pillFont = if (isTv || isCompactPill) 12.sp else 13.sp
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
