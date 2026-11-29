@@ -52,12 +52,14 @@ class TorrentPreferences(context: Context) {
     fun setPreferArabicSubtitle(prefer: Boolean) = update { it.copy(preferArabicSubtitle = prefer) }
 
     fun addAddon(name: String, manifestUrl: String) = update { cur ->
-        val cleanUrl = manifestUrl.trim()
+        val cleanUrl = TorrentAddonConfig.normalizeManifestUrl(manifestUrl)
         if (cleanUrl.isBlank()) return@update cur
         val cleanName = name.trim().ifBlank {
             cleanUrl.removePrefix("https://").removePrefix("http://").substringBefore("/")
         }
-        val exists = cur.addons.any { it.manifestUrl.equals(cleanUrl, ignoreCase = true) }
+        val exists = cur.addons.any {
+            TorrentAddonConfig.normalizeManifestUrl(it.manifestUrl).equals(cleanUrl, ignoreCase = true)
+        }
         if (exists) return@update cur
         val addon = TorrentAddonConfig(
             id = UUID.randomUUID().toString(),
@@ -68,8 +70,67 @@ class TorrentPreferences(context: Context) {
         cur.copy(addons = cur.addons + addon)
     }
 
+    fun addOrUpdateAddon(config: TorrentAddonConfig) = update { cur ->
+        val cleanUrl = TorrentAddonConfig.normalizeManifestUrl(config.manifestUrl)
+        if (cleanUrl.isBlank()) return@update cur
+        val existingIdx = cur.addons.indexOfFirst {
+            it.id == config.id ||
+                TorrentAddonConfig.normalizeManifestUrl(it.manifestUrl).equals(cleanUrl, ignoreCase = true)
+        }
+        if (existingIdx >= 0) {
+            val prev = cur.addons[existingIdx]
+            val mergedCatalogs = config.catalogs.map { cat ->
+                cat.copy(enabled = prev.isCatalogEnabled(cat.type, cat.id))
+            }
+            val updated = config.copy(
+                id = prev.id,
+                manifestUrl = cleanUrl,
+                enabled = prev.enabled,
+                catalogs = mergedCatalogs,
+            )
+            cur.copy(addons = cur.addons.toMutableList().apply { set(existingIdx, updated) })
+        } else {
+            val created = config.copy(
+                id = config.id.ifBlank { UUID.randomUUID().toString() },
+                manifestUrl = cleanUrl,
+            )
+            cur.copy(addons = cur.addons + created)
+        }
+    }
+
+    fun updateAddon(id: String, transform: (TorrentAddonConfig) -> TorrentAddonConfig) = update { cur ->
+        cur.copy(addons = cur.addons.map { if (it.id == id) transform(it) else it })
+    }
+
     fun toggleAddon(id: String, enabled: Boolean) = update { cur ->
         cur.copy(addons = cur.addons.map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    fun toggleAddonCatalog(addonId: String, type: String, catalogId: String, enabled: Boolean) = update { cur ->
+        cur.copy(
+            addons = cur.addons.map { addon ->
+                if (addon.id != addonId) return@map addon
+                val updatedCats = addon.catalogs.map { cat ->
+                    if (cat.type.equals(type, ignoreCase = true) && cat.id == catalogId) {
+                        cat.copy(enabled = enabled)
+                    } else {
+                        cat
+                    }
+                }
+                addon.copy(catalogs = updatedCats)
+            }
+        )
+    }
+
+    fun moveAddon(id: String, delta: Int) = update { cur ->
+        val idx = cur.addons.indexOfFirst { it.id == id }
+        if (idx < 0) return@update cur
+        val target = (idx + delta).coerceIn(0, cur.addons.lastIndex)
+        if (target == idx) return@update cur
+        val list = cur.addons.toMutableList()
+        val item = list.removeAt(idx)
+        list.add(target, item)
+        cur.copy(addons = list)
     }
 
     fun removeAddon(id: String) = update { cur ->

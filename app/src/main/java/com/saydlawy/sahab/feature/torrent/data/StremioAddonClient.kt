@@ -2,8 +2,14 @@ package com.saydlawy.sahab.feature.torrent.data
 
 import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
 import com.saydlawy.sahab.feature.torrent.api.AddonMetaEpisode
+import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogConfig
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import com.saydlawy.sahab.feature.torrent.domain.StreamMetadataParser
 import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
@@ -27,6 +33,16 @@ private data class StremioStreamResponse(
 )
 
 @Serializable
+private data class StremioProxyHeadersDto(
+    val request: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+private data class StremioStreamBehaviorHintsDto(
+    val proxyHeaders: StremioProxyHeadersDto? = null,
+)
+
+@Serializable
 private data class StremioStreamDto(
     val name: String? = null,
     val title: String? = null,
@@ -35,6 +51,7 @@ private data class StremioStreamDto(
     val infoHash: String? = null,
     val fileIdx: Int? = null,
     val sources: List<String> = emptyList(),
+    val behaviorHints: StremioStreamBehaviorHintsDto? = null,
 )
 
 @Serializable
@@ -94,10 +111,22 @@ private data class StremioMetaDetailResponse(
 )
 
 @Serializable
+private data class StremioManifestBehaviorHintsDto(
+    val configurable: Boolean = false,
+    val configurationRequired: Boolean = false,
+)
+
+@Serializable
 private data class StremioManifestDto(
+    val id: String? = null,
     val name: String? = null,
+    val version: String? = null,
+    val description: String? = null,
+    val logo: String? = null,
+    val resources: List<JsonElement> = emptyList(),
     val types: List<String> = emptyList(),
     val catalogs: List<StremioCatalogDefDto> = emptyList(),
+    val behaviorHints: StremioManifestBehaviorHintsDto? = null,
 )
 
 class StremioAddonClient(
@@ -190,6 +219,7 @@ class StremioAddonClient(
                 .map { it.substringAfter(":").trim() }
                 .filter { it.isNotBlank() }
 
+            val proxyHeaders = dto.behaviorHints?.proxyHeaders?.request.orEmpty()
             StreamMetadataParser.parse(
                 id = "${addon.id}:$idx",
                 addonName = addon.name,
@@ -199,7 +229,7 @@ class StremioAddonClient(
                 infoHash = dto.infoHash,
                 fileIdx = dto.fileIdx,
                 trackers = trackers,
-            )
+            ).copy(headers = proxyHeaders)
         }
     }
 
@@ -349,6 +379,7 @@ class StremioAddonClient(
             val catId = cat.id.orEmpty()
             val catType = cat.type.orEmpty().lowercase()
             if (catId.isBlank() || catType.isBlank()) return@filter false
+            if (!addon.isCatalogEnabled(catType, catId)) return@filter false
             val requiredExtras = cat.extra.filter { it.isRequired }
             if (requiredExtras.isEmpty()) true
             else requiredExtras.size == 1 &&
@@ -450,14 +481,67 @@ class StremioAddonClient(
         rows
     }
 
-    suspend fun fetchManifestName(manifestUrl: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchManifestConfig(
+        manifestUrl: String,
+        existingId: String = "",
+    ): Result<TorrentAddonConfig> = withContext(Dispatchers.IO) {
         runCatching {
-            val body = executeGet(manifestUrl.trim())
+            val normalizedUrl = TorrentAddonConfig.normalizeManifestUrl(manifestUrl)
+            require(normalizedUrl.startsWith("http")) { "رابط الإضافة غير صالح" }
+            val body = executeGet(normalizedUrl)
                 ?: error("تعذّر الاتصال برابط الإضافة")
             val manifest = json.decodeFromString<StremioManifestDto>(body)
-            manifest.name?.trim().orEmpty().ifBlank { "إضافة Stremio" }
+            val baseUrl = normalizedUrl.removeSuffix("/manifest.json").trimEnd('/')
+            manifestCache[baseUrl] = manifest
+
+            val parsedResources = manifest.resources.mapNotNull { el ->
+                when (el) {
+                    is JsonPrimitive -> el.contentOrNull?.trim()
+                    is JsonObject -> el["name"]?.jsonPrimitive?.contentOrNull?.trim()
+                    else -> null
+                }
+            }.filter { it.isNotBlank() }.distinct()
+
+            val parsedCatalogs = manifest.catalogs.mapNotNull { cat ->
+                val cid = cat.id?.trim().orEmpty()
+                val ctype = cat.type?.trim()?.lowercase().orEmpty()
+                if (cid.isBlank() || ctype.isBlank()) return@mapNotNull null
+                val requiredExtras = cat.extra.filter { it.isRequired }
+                val searchOnly = requiredExtras.isNotEmpty() &&
+                    requiredExtras.all { it.name.equals("search", ignoreCase = true) }
+                if (searchOnly) return@mapNotNull null
+                AddonCatalogConfig(
+                    id = cid,
+                    type = ctype,
+                    name = cat.name?.trim().orEmpty().ifBlank { cid },
+                    enabled = true,
+                )
+            }
+
+            val displayName = manifest.name?.trim().orEmpty().ifBlank {
+                baseUrl.removePrefix("https://").removePrefix("http://").substringBefore("/")
+            }
+
+            TorrentAddonConfig(
+                id = existingId,
+                name = displayName,
+                manifestUrl = normalizedUrl,
+                enabled = true,
+                manifestId = manifest.id?.trim().orEmpty(),
+                version = manifest.version?.trim().orEmpty(),
+                description = manifest.description?.trim().orEmpty(),
+                logo = manifest.logo?.trim().orEmpty(),
+                configurable = manifest.behaviorHints?.configurable == true ||
+                    manifest.behaviorHints?.configurationRequired == true,
+                resources = parsedResources,
+                types = manifest.types.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct(),
+                catalogs = parsedCatalogs,
+            )
         }
     }
+
+    suspend fun fetchManifestName(manifestUrl: String): Result<String> =
+        fetchManifestConfig(manifestUrl).map { it.name }
 
     private fun executeGet(url: String): String? = runCatching {
         val req = Request.Builder()

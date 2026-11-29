@@ -34,7 +34,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalUriHandler
 import com.saydlawy.sahab.feature.torrent.data.TorrentFeatureController
+import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
 import kotlinx.coroutines.launch
 
@@ -53,8 +55,14 @@ fun TorrentSettingsPanel(
     var debridKey by remember(settings.debridApiKey) { mutableStateOf(settings.debridApiKey) }
     var showDebridKey by remember { mutableStateOf(false) }
 
+    val uriHandler = LocalUriHandler.current
     var newAddonUrl by remember { mutableStateOf("") }
     var newAddonName by remember { mutableStateOf("") }
+    var editingAddonId by remember { mutableStateOf<String?>(null) }
+    var editAddonName by remember { mutableStateOf("") }
+    var editAddonUrl by remember { mutableStateOf("") }
+    var expandedCatalogsAddonId by remember { mutableStateOf<String?>(null) }
+    var busyAddonId by remember { mutableStateOf<String?>(null) }
     var isTestingServer by remember { mutableStateOf(false) }
     var isAddingAddon by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -255,7 +263,7 @@ fun TorrentSettingsPanel(
                     DarkTextField(
                         value = newAddonUrl,
                         onValueChange = { newAddonUrl = it },
-                        label = "رابط Manifest (https://.../manifest.json)",
+                        label = "رابط Manifest (https://... أو stremio://...)",
                     )
                     DarkTextField(
                         value = newAddonName,
@@ -263,82 +271,285 @@ fun TorrentSettingsPanel(
                         label = "اسم الإضافة (اختياري - يُجلب تلقائياً)",
                     )
                     SettingsActionChip(
-                        label = if (isAddingAddon) "جارٍ التحقق والإضافة..." else "+ إضافة مصدر Stremio",
+                        label = if (isAddingAddon) "جارٍ فحص Manifest والإضافة..." else "+ تثبيت إضافة Stremio",
                         selected = true,
                         enabled = !isAddingAddon,
                         onClick = {
-                            val cleanUrl = newAddonUrl.trim()
-                            if (!cleanUrl.startsWith("http://") && !cleanUrl.startsWith("https://")) {
+                            val normalized = TorrentAddonConfig.normalizeManifestUrl(newAddonUrl)
+                            if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
                                 statusIsError = true
-                                statusMessage = "يجب أن يبدأ رابط الإضافة بـ http:// أو https://"
+                                statusMessage = "يجب أن يبدأ رابط الإضافة بـ https:// أو http:// أو stremio://"
                                 return@SettingsActionChip
                             }
                             isAddingAddon = true
                             statusMessage = null
                             scope.launch {
-                                val resolvedName = newAddonName.trim().ifBlank {
-                                    controller.addonClient.fetchManifestName(cleanUrl).getOrDefault("")
+                                val res = controller.installOrRefreshAddon(
+                                    manifestUrl = normalized,
+                                    customName = newAddonName,
+                                )
+                                res.onSuccess { installed ->
+                                    newAddonUrl = ""
+                                    newAddonName = ""
+                                    statusIsError = false
+                                    statusMessage = "تم تثبيت «${installed.name}» بنجاح (${installed.catalogs.size} كتالوج)."
+                                }.onFailure { err ->
+                                    statusIsError = true
+                                    statusMessage = "تعذّر قراءة Manifest: ${err.message ?: "تحقق من الرابط"}"
                                 }
-                                controller.preferences.addAddon(resolvedName, cleanUrl)
-                                newAddonUrl = ""
-                                newAddonName = ""
                                 isAddingAddon = false
-                                statusIsError = false
-                                statusMessage = "تمت إضافة المصدر بنجاح."
                             }
                         },
                     )
 
                     if (settings.addons.isEmpty()) {
                         Text(
-                            text = "لا توجد إضافات مضافة بعد. أضف رابط manifest.json لبدء جلب الجودات.",
+                            text = "لا توجد إضافات مضافة بعد. أضف رابط manifest.json أو stremio:// لبدء التثبيت.",
                             color = Palette.TextDim,
                             fontSize = 12.sp,
                         )
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            settings.addons.forEach { addon ->
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            settings.addons.forEachIndexed { index, addon ->
+                                val isEditing = editingAddonId == addon.id
+                                val isCatalogsOpen = expandedCatalogsAddonId == addon.id
+                                val isBusy = busyAddonId == addon.id
+                                val badges = buildList {
+                                    if (addon.version.isNotBlank()) add("v${addon.version}")
+                                    if (addon.hasStreams) add("بث")
+                                    if (addon.hasCatalogs) add("كتالوجات (${addon.catalogs.size})")
+                                    if (addon.hasMeta) add("تفاصيل")
+                                    if (addon.hasSubtitles) add("ترجمة")
+                                    if (addon.configurable) add("قابل للإعداد")
+                                }.joinToString(" • ")
+
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(10.dp),
                                     color = Palette.CardSurfaceElevated,
-                                    border = BorderStroke(1.dp, Palette.CardBorderIdle),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (addon.enabled) Palette.CardBorderIdle else Palette.CardBorderIdle.copy(alpha = 0.4f),
+                                    ),
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
                                                 text = addon.name,
-                                                color = Color.White,
+                                                color = if (addon.enabled) Color.White else Palette.TextDim,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
+                                            if (badges.isNotBlank()) {
+                                                Text(
+                                                    text = badges,
+                                                    color = Palette.FocusCyan,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            if (addon.description.isNotBlank()) {
+                                                Text(
+                                                    text = addon.description,
+                                                    color = Palette.TextDim,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                             Text(
                                                 text = addon.manifestUrl,
-                                                color = Palette.TextDim,
-                                                fontSize = 11.sp,
+                                                color = Palette.TextDim.copy(alpha = 0.75f),
+                                                fontSize = 10.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
-                                        SettingsActionChip(
-                                            label = if (addon.enabled) "مفعّل ✓" else "معطّل",
-                                            selected = addon.enabled,
-                                            onClick = { controller.preferences.toggleAddon(addon.id, !addon.enabled) },
-                                        )
-                                        SettingsActionChip(
-                                            label = "حذف",
-                                            selected = false,
-                                            isDanger = true,
-                                            onClick = { controller.preferences.removeAddon(addon.id) },
-                                        )
+
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            SettingsActionChip(
+                                                label = if (addon.enabled) "مفعّل ✓" else "معطّل",
+                                                selected = addon.enabled,
+                                                onClick = { controller.preferences.toggleAddon(addon.id, !addon.enabled) },
+                                            )
+                                            SettingsActionChip(
+                                                label = if (isEditing) "إغلاق التعديل" else "تعديل",
+                                                selected = isEditing,
+                                                onClick = {
+                                                    if (isEditing) {
+                                                        editingAddonId = null
+                                                    } else {
+                                                        editingAddonId = addon.id
+                                                        editAddonName = addon.name
+                                                        editAddonUrl = addon.manifestUrl
+                                                    }
+                                                },
+                                            )
+                                            if (addon.configurable) {
+                                                SettingsActionChip(
+                                                    label = "إعدادات الإضافة",
+                                                    selected = false,
+                                                    onClick = {
+                                                        runCatching { uriHandler.openUri(addon.configureUrl) }
+                                                            .onFailure {
+                                                                statusIsError = true
+                                                                statusMessage = "تعذّر فتح صفحة الإعدادات: ${addon.configureUrl}"
+                                                            }
+                                                    },
+                                                )
+                                            }
+                                            SettingsActionChip(
+                                                label = if (isBusy) "جارٍ التحديث..." else "تحديث",
+                                                selected = false,
+                                                enabled = !isBusy,
+                                                onClick = {
+                                                    busyAddonId = addon.id
+                                                    scope.launch {
+                                                        controller.installOrRefreshAddon(
+                                                            manifestUrl = addon.manifestUrl,
+                                                            existingId = addon.id,
+                                                        ).onSuccess { refreshed ->
+                                                            statusIsError = false
+                                                            statusMessage = "تم تحديث «${refreshed.name}» (${refreshed.catalogs.size} كتالوج)."
+                                                        }.onFailure { err ->
+                                                            statusIsError = true
+                                                            statusMessage = "فشل تحديث الإضافة: ${err.message}"
+                                                        }
+                                                        busyAddonId = null
+                                                    }
+                                                },
+                                            )
+                                            if (addon.catalogs.isNotEmpty()) {
+                                                SettingsActionChip(
+                                                    label = if (isCatalogsOpen) "إخفاء الكتالوجات" else "الكتالوجات (${addon.catalogs.count { it.enabled }}/${addon.catalogs.size})",
+                                                    selected = isCatalogsOpen,
+                                                    onClick = {
+                                                        expandedCatalogsAddonId = if (isCatalogsOpen) null else addon.id
+                                                    },
+                                                )
+                                            }
+                                            if (index > 0) {
+                                                SettingsActionChip(
+                                                    label = "↑",
+                                                    selected = false,
+                                                    onClick = { controller.preferences.moveAddon(addon.id, -1) },
+                                                )
+                                            }
+                                            if (index < settings.addons.lastIndex) {
+                                                SettingsActionChip(
+                                                    label = "↓",
+                                                    selected = false,
+                                                    onClick = { controller.preferences.moveAddon(addon.id, 1) },
+                                                )
+                                            }
+                                            SettingsActionChip(
+                                                label = "حذف",
+                                                selected = false,
+                                                isDanger = true,
+                                                onClick = {
+                                                    if (editingAddonId == addon.id) editingAddonId = null
+                                                    if (expandedCatalogsAddonId == addon.id) expandedCatalogsAddonId = null
+                                                    controller.preferences.removeAddon(addon.id)
+                                                },
+                                            )
+                                        }
+
+                                        if (isEditing) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                DarkTextField(
+                                                    value = editAddonName,
+                                                    onValueChange = { editAddonName = it },
+                                                    label = "اسم الإضافة",
+                                                )
+                                                DarkTextField(
+                                                    value = editAddonUrl,
+                                                    onValueChange = { editAddonUrl = it },
+                                                    label = "رابط Manifest (أو الرابط الجديد بعد الإعداد)",
+                                                )
+                                                SettingsActionChip(
+                                                    label = if (isBusy) "جارٍ الحفظ..." else "حفظ وإعادة فحص Manifest",
+                                                    selected = true,
+                                                    enabled = !isBusy,
+                                                    onClick = {
+                                                        val normalized = TorrentAddonConfig.normalizeManifestUrl(editAddonUrl)
+                                                        if (!normalized.startsWith("http")) {
+                                                            statusIsError = true
+                                                            statusMessage = "الرابط غير صالح"
+                                                            return@SettingsActionChip
+                                                        }
+                                                        busyAddonId = addon.id
+                                                        scope.launch {
+                                                            controller.installOrRefreshAddon(
+                                                                manifestUrl = normalized,
+                                                                existingId = addon.id,
+                                                                customName = editAddonName,
+                                                            ).onSuccess { saved ->
+                                                                editingAddonId = null
+                                                                statusIsError = false
+                                                                statusMessage = "تم حفظ وتحديث «${saved.name}» بنجاح."
+                                                            }.onFailure { err ->
+                                                                controller.preferences.updateAddon(addon.id) {
+                                                                    it.copy(
+                                                                        name = editAddonName.trim().ifBlank { it.name },
+                                                                        manifestUrl = normalized,
+                                                                    )
+                                                                }
+                                                                editingAddonId = null
+                                                                statusIsError = false
+                                                                statusMessage = "تم حفظ التعديل محلياً (تعذّر الاتصال بـ Manifest: ${err.message})."
+                                                            }
+                                                            busyAddonId = null
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        if (isCatalogsOpen && addon.catalogs.isNotEmpty()) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text(
+                                                    text = "تحكم بالكتالوجات المعروضة في الشاشة الرئيسية:",
+                                                    color = Palette.TextDim,
+                                                    fontSize = 11.sp,
+                                                )
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    addon.catalogs.forEach { cat ->
+                                                        val typeLabel = when (cat.type.lowercase()) {
+                                                            "movie" -> "أفلام"
+                                                            "series" -> "مسلسلات"
+                                                            "anime" -> "أنمي"
+                                                            else -> cat.type
+                                                        }
+                                                        SettingsActionChip(
+                                                            label = "${if (cat.enabled) "✓ " else ""}${cat.name.ifBlank { cat.id }} ($typeLabel)",
+                                                            selected = cat.enabled,
+                                                            onClick = {
+                                                                controller.preferences.toggleAddonCatalog(
+                                                                    addonId = addon.id,
+                                                                    type = cat.type,
+                                                                    catalogId = cat.id,
+                                                                    enabled = !cat.enabled,
+                                                                )
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

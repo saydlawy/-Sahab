@@ -4,6 +4,7 @@ import android.content.Context
 import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
 import com.saydlawy.sahab.feature.torrent.api.TorrentFeatureBridge
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
 import com.saydlawy.sahab.feature.torrent.domain.TorrentSettings
@@ -41,7 +42,10 @@ class TorrentFeatureController(
             cachedCatalogSignature = ""
             return emptyList()
         }
-        val sig = cur.addons.filter { it.enabled }.joinToString("|") { "${it.id}:${it.manifestUrl}" }
+        val sig = cur.addons.filter { it.enabled }.joinToString("|") { addon ->
+            val disabledCats = addon.catalogs.filterNot { it.enabled }.joinToString(",") { it.key }
+            "${addon.id}:${addon.manifestUrl}:$disabledCats"
+        }
         val now = System.currentTimeMillis()
         if (!forceRefresh && sig == cachedCatalogSignature && (now - cachedCatalogAtMs) < 15 * 60_000L && cachedCatalogRows.isNotEmpty()) {
             return cachedCatalogRows
@@ -96,7 +100,10 @@ class TorrentFeatureController(
 
     override suspend fun resolveForPlayback(candidate: TorrentStreamCandidate): TorrentResolutionResult {
         if (candidate.isDirectHttp) {
-            return TorrentResolutionResult.Ready(streamUrl = candidate.directUrl!!)
+            return TorrentResolutionResult.Ready(
+                streamUrl = candidate.directUrl!!,
+                headers = candidate.headers,
+            )
         }
         val cur = preferences.current
         return when (cur.engineMode) {
@@ -117,6 +124,18 @@ class TorrentFeatureController(
         val hash = torrServerHash?.trim().orEmpty()
         if (hash.isNotBlank()) {
             torrServerEngine.cleanup(hash, preferences.current)
+        }
+    }
+
+    suspend fun installOrRefreshAddon(
+        manifestUrl: String,
+        existingId: String = "",
+        customName: String = "",
+    ): Result<TorrentAddonConfig> {
+        return addonClient.fetchManifestConfig(manifestUrl, existingId).onSuccess { parsed ->
+            val finalConfig = if (customName.isNotBlank()) parsed.copy(name = customName.trim()) else parsed
+            preferences.addOrUpdateAddon(finalConfig)
+            cachedCatalogSignature = ""
         }
     }
 

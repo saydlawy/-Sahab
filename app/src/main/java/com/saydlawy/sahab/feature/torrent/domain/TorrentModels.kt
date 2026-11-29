@@ -11,14 +11,67 @@ enum class TorrentEngineMode(val labelAr: String) {
 }
 
 @Serializable
+data class AddonCatalogConfig(
+    val id: String,
+    val type: String,
+    val name: String = "",
+    val enabled: Boolean = true,
+) {
+    val key: String get() = "$type:$id"
+}
+
+@Serializable
 data class TorrentAddonConfig(
     val id: String,
     val name: String,
     val manifestUrl: String,
     val enabled: Boolean = true,
+    val manifestId: String = "",
+    val version: String = "",
+    val description: String = "",
+    val logo: String = "",
+    val configurable: Boolean = false,
+    val resources: List<String> = emptyList(),
+    val types: List<String> = emptyList(),
+    val catalogs: List<AddonCatalogConfig> = emptyList(),
 ) {
     val baseUrl: String
-        get() = manifestUrl.trim().removeSuffix("/manifest.json").trimEnd('/')
+        get() = normalizeManifestUrl(manifestUrl).removeSuffix("/manifest.json").trimEnd('/')
+
+    val configureUrl: String
+        get() = "$baseUrl/configure"
+
+    val hasCatalogs: Boolean
+        get() = catalogs.isNotEmpty() || resources.any { it.equals("catalog", ignoreCase = true) }
+
+    val hasStreams: Boolean
+        get() = resources.isEmpty() || resources.any { it.equals("stream", ignoreCase = true) }
+
+    val hasSubtitles: Boolean
+        get() = resources.any { it.equals("subtitles", ignoreCase = true) }
+
+    val hasMeta: Boolean
+        get() = resources.any { it.equals("meta", ignoreCase = true) }
+
+    fun isCatalogEnabled(type: String, catalogId: String): Boolean {
+        val found = catalogs.firstOrNull {
+            it.type.equals(type, ignoreCase = true) && it.id == catalogId
+        }
+        return found?.enabled ?: true
+    }
+
+    companion object {
+        fun normalizeManifestUrl(raw: String): String {
+            var u = raw.trim()
+            if (u.startsWith("stremio://", ignoreCase = true)) {
+                u = "https://" + u.substring("stremio://".length)
+            }
+            if (u.isNotBlank() && !u.endsWith("/manifest.json", ignoreCase = true)) {
+                u = u.trimEnd('/') + "/manifest.json"
+            }
+            return u
+        }
+    }
 }
 
 @Serializable
@@ -52,6 +105,7 @@ data class TorrentStreamCandidate(
     val sizeGb: Double? = null,
     val seeders: Int? = null,
     val isInstantCached: Boolean = false,
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val isDirectHttp: Boolean
         get() = !directUrl.isNullOrBlank() && directUrl.startsWith("http")
