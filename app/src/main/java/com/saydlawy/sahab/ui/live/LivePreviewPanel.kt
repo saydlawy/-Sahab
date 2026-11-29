@@ -338,7 +338,7 @@ internal fun PreviewPanel(
                     .onFocusChanged { previewFocused = it.isFocused }
                     .border(
                         width = if (previewFocused) appDp(2.5f) else appDp(1),
-                        color = if (previewFocused) Palette.FocusCyan else Color.White.copy(alpha = 0.10f),
+                        color = if (previewFocused) Palette.FocusCyan else Color.White.copy(alpha = 0.06f),
                         shape = RoundedCornerShape(appDp(16)),
                     )
                     .clickable(enabled = channel != null, onClick = openFullScreen),
@@ -469,25 +469,27 @@ internal fun PreviewPanel(
                     }
                 }
 
-                // Top-right badge: "مباشر - 1080p 60fps"
-                Row(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(appDp(10))
-                        .clip(RoundedCornerShape(appDp(8)))
-                        .background(Color.Black.copy(alpha = 0.70f))
-                        .border(appDp(1), Color.White.copy(alpha = 0.12f), RoundedCornerShape(appDp(8)))
-                        .padding(horizontal = appDp(10), vertical = appDp(5)),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(appDp(6)),
-                ) {
-                    Box(Modifier.size(appDp(7)).clip(CircleShape).background(Palette.Live))
-                    val vBadge = SahabPlayer.videoBadge(tracks, channel?.let { qualityOf(it.name) })
-                    Text("${Ar.liveBadge} - $vBadge", fontSize = appSp(11), fontWeight = FontWeight.Bold, color = Color.White)
+                // Top-right badge: "مباشر - 1080p 60fps" (hidden on error to avoid overlap)
+                if (previewError == null) {
+                    Row(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(appDp(10))
+                            .clip(RoundedCornerShape(appDp(8)))
+                            .background(Color.Black.copy(alpha = 0.70f))
+                            .border(appDp(1), Color.White.copy(alpha = 0.12f), RoundedCornerShape(appDp(8)))
+                            .padding(horizontal = appDp(10), vertical = appDp(5)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(appDp(6)),
+                    ) {
+                        Box(Modifier.size(appDp(7)).clip(CircleShape).background(Palette.Live))
+                        val vBadge = SahabPlayer.videoBadge(tracks, channel?.let { qualityOf(it.name) })
+                        Text("${Ar.liveBadge} - $vBadge", fontSize = appSp(11), fontWeight = FontWeight.Bold, color = Color.White)
+                    }
                 }
 
                 // Bottom-left badge: Audio stream info or channel name
-                if (channel != null) {
+                if (channel != null && previewError == null) {
                     val aBadge = SahabPlayer.audioBadge(tracks) ?: channel.name
                     Row(
                         Modifier
@@ -628,8 +630,8 @@ internal fun EpgScheduleRow(
     val bg: Brush = if (focused || isNow) Palette.ActiveFill else Brush.verticalGradient(listOf(Palette.Glass, Palette.Glass))
     val borderColor = when {
         focused -> Palette.FocusCyan
-        isNow -> Palette.Glow
-        else -> Palette.GlassBorder
+        isNow -> Palette.Glow.copy(alpha = 0.55f)
+        else -> Color.Transparent
     }
 
     Row(

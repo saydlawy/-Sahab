@@ -76,7 +76,7 @@ internal fun NetflixBackdrop(
                 Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxWidth(if (compact) 1f else 0.68f)
-                    .then(if (compact) Modifier.height(230.dp) else Modifier.fillMaxHeight(0.72f))
+                    .then(if (compact) Modifier.fillMaxSize() else Modifier.fillMaxHeight(0.72f))
                     .graphicsLayer { alpha = clampedAlpha },
             ) {
                 if (details != null) {

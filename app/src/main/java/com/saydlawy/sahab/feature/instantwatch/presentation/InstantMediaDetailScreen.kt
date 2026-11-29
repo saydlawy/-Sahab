@@ -130,7 +130,7 @@ internal fun InstantMediaDetailScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0x880B1120), Color(0xCC0B1120), Palette.CinematicBg),
+                                colors = listOf(Palette.CinematicBg.copy(alpha = 0.45f), Palette.CinematicBg.copy(alpha = 0.80f), Palette.CinematicBg),
                             ),
                         ),
                 )
@@ -143,7 +143,7 @@ internal fun InstantMediaDetailScreen(
                 ) {
                     var backFocused by remember { mutableStateOf(false) }
                     Surface(
-                        color = if (backFocused) Palette.Royal else Color(0xCC1E293B),
+                        color = if (backFocused) Palette.Royal else Palette.CardSurface.copy(alpha = 0.82f),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 44.dp)

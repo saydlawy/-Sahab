@@ -40,7 +40,7 @@ internal fun CustomWatchlistsCarouselSection(
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPad),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(

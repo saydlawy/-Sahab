@@ -343,9 +343,10 @@ private fun BentoHomeHighlights(
 
 @Composable
 private fun BentoHighlightCard(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassCard(onClick = onClick, modifier = modifier.height(104.dp)) { focused ->
+    val compact = com.saydlawy.sahab.ui.LocalDisplayMode.current == com.saydlawy.sahab.ui.DisplayMode.PHONE_PORTRAIT
+    GlassCard(onClick = onClick, modifier = modifier.height(if (compact) 76.dp else 104.dp)) { focused ->
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(title, color = if (focused) Palette.FocusCyan else Palette.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)

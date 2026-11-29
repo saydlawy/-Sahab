@@ -277,13 +277,13 @@ internal fun ChannelRow(
     val shape = RoundedCornerShape(appDp(16))
     val borderColor = when {
         focused -> Palette.FocusCyan
-        isPreviewed -> Palette.FocusCyan.copy(alpha = 0.65f)
-        else -> Palette.CardBorder
+        isPreviewed -> Palette.FocusCyan.copy(alpha = 0.55f)
+        else -> Color.Transparent
     }
     val bgColor = when {
         focused -> Palette.CardSurfaceElevated
-        isPreviewed -> Palette.Royal.copy(alpha = 0.28f)
-        else -> Palette.CardSurface.copy(alpha = 0.92f)
+        isPreviewed -> Palette.Royal.copy(alpha = 0.24f)
+        else -> Palette.CardSurface.copy(alpha = 0.68f)
     }
     val borderWidth = if (focused) appDp(2) else appDp(1)
 
@@ -308,7 +308,7 @@ internal fun ChannelRow(
                 .background(Color.White)
                 .border(
                     width = if (focused) appDp(2) else appDp(1),
-                    color = if (focused) Palette.FocusCyan else Color.White.copy(alpha = 0.85f),
+                    color = if (focused) Palette.FocusCyan else Color.White.copy(alpha = 0.22f),
                     shape = CircleShape,
                 )
                 .padding(appDp(4)),

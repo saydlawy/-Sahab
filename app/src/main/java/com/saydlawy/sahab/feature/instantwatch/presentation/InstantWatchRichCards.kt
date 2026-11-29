@@ -90,7 +90,7 @@ private fun BackdropMediaCard(
             }
             Box(
                 modifier = Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color(0x220B1120), Color(0x990B1120), Color(0xF20B1120))),
+                    Brush.verticalGradient(listOf(Palette.CinematicBg.copy(alpha = 0.14f), Palette.CinematicBg.copy(alpha = 0.60f), Palette.CinematicBg.copy(alpha = 0.95f))),
                 ),
             )
             Row(
@@ -98,7 +98,7 @@ private fun BackdropMediaCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (!genreLabel.isNullOrBlank()) {
-                    Surface(color = Color(0xCC1E293B), shape = RoundedCornerShape(6.dp)) {
+                    Surface(color = Palette.CardSurface.copy(alpha = 0.84f), shape = RoundedCornerShape(6.dp)) {
                         Text(genreLabel, color = Palette.Text, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
@@ -199,7 +199,7 @@ private fun TopTenDetailedCard(
                 if (!item.posterUrl.isNullOrBlank()) {
                     AsyncImage(model = item.posterUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-                Surface(color = Color(0xF0FBBF24), shape = RoundedCornerShape(bottomEnd = 8.dp), modifier = Modifier.align(Alignment.TopStart)) {
+                Surface(color = Palette.Gold.copy(alpha = 0.94f), shape = RoundedCornerShape(bottomEnd = 8.dp), modifier = Modifier.align(Alignment.TopStart)) {
                     Text("#$rank", color = Palette.CinematicBg, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }
@@ -211,7 +211,7 @@ private fun TopTenDetailedCard(
                     }
                     Text(if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم", color = Palette.FocusCyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     if (!genreLabel.isNullOrBlank()) {
-                        Text("• $genreLabel", color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
+                        Text("• $genreLabel", color = Palette.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 item.releaseYear?.let {
@@ -249,7 +249,7 @@ internal fun CollectionsCarouselSection(
                 Card(
                     modifier = Modifier
                         .width(210.dp)
-                        .height(92.dp)
+                        .height(112.dp)
                         .scale(if (isFocused) 1.04f else 1f)
                         .border(
                             width = if (isFocused) 2.dp else 1.dp,
@@ -297,6 +297,7 @@ internal fun CollectionsCarouselSection(
                                 color = Palette.Text,
                                 fontSize = 11.sp,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

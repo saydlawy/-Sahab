@@ -165,13 +165,13 @@ internal fun MediaPosterCard(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0xEE162033)),
+                                colors = listOf(Color.Transparent, Palette.CinematicBg.copy(alpha = 0.93f)),
                             ),
                         ),
                 )
                 if (rank != null) {
                     Surface(
-                        color = Color(0xE6FBBF24),
+                        color = Palette.Gold.copy(alpha = 0.90f),
                         shape = RoundedCornerShape(bottomEnd = 10.dp),
                         modifier = Modifier.align(Alignment.TopStart),
                     ) {
@@ -185,7 +185,7 @@ internal fun MediaPosterCard(
                     }
                 }
                 Surface(
-                    color = if (item.mediaType == InstantMediaType.TV) Color(0xDD1D4ED8) else Color(0xCC0F172A),
+                    color = if (item.mediaType == InstantMediaType.TV) Palette.Royal.copy(alpha = 0.87f) else Palette.CardSurface.copy(alpha = 0.85f),
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                 ) {
@@ -385,29 +385,29 @@ internal fun InstantWatchTopBar(
                     imeAction = androidx.compose.ui.text.input.ImeAction.Search,
                 ),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Palette.FocusCyan,
-                    unfocusedBorderColor = Palette.CardBorderIdle,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    unfocusedBorderColor = Palette.GlassBorder,
+                    focusedTextColor = Palette.Text,
+                    unfocusedTextColor = Palette.Text,
                     cursorColor = Palette.FocusCyan,
-                    focusedContainerColor = Palette.CinematicBg,
-                    unfocusedContainerColor = Palette.CinematicBg,
+                    focusedContainerColor = Palette.CardSurface.copy(alpha = 0.80f),
+                    unfocusedContainerColor = Palette.CardSurface.copy(alpha = 0.65f),
                 ),
             )
             OutlinedButton(
                 onClick = onPasteAndSearch,
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.CardBorderIdle),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+                shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.GlassBorder),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
             ) {
                 Text("لصق", color = Palette.Text, fontWeight = FontWeight.Medium)
             }
             Button(
                 onClick = onSearch,
                 enabled = !isLoading,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             ) {
@@ -429,18 +429,19 @@ internal fun InstantWatchTopBar(
                 FilterChip(
                     selected = selected,
                     onClick = { onFilterSelected(filter) },
+                    shape = RoundedCornerShape(99.dp),
                     label = { Text(filter.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Palette.Royal,
                         selectedLabelColor = Color.White,
-                        containerColor = Palette.CardSurfaceElevated,
-                        labelColor = Palette.Text,
+                        containerColor = Palette.CardSurface.copy(alpha = 0.72f),
+                        labelColor = Palette.TextDim,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = selected,
-                        borderColor = Palette.CardBorderIdle,
-                        selectedBorderColor = Palette.Glow,
+                        borderColor = Palette.GlassBorder,
+                        selectedBorderColor = Palette.FocusCyan,
                     ),
                 )
             }
