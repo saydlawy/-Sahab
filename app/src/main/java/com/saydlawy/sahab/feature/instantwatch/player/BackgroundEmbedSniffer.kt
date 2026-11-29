@@ -147,7 +147,7 @@ class BackgroundEmbedSniffer(
                 try {
                     val wv = WebView(context.applicationContext)
                     webView = wv
-                    securityPolicy.applyTo(wv)
+                    securityPolicy.applyIsolatedSettings(wv)
                     val initialHost = Uri.parse(embedUrl).host?.lowercase().orEmpty()
                     wv.settings.apply {
                         javaScriptEnabled = true
@@ -182,14 +182,13 @@ class BackgroundEmbedSniffer(
                             request: WebResourceRequest?,
                         ): Boolean {
                             val target = request?.url ?: return true
-                            val scheme = target.scheme?.lowercase().orEmpty()
-                            if (scheme != "http" && scheme != "https") {
-                                securityMonitor.recordBlocked(target.toString(), "blocked_non_http_scheme")
+                            val urlStr = target.toString()
+                            if (navigationGuard.shouldBlockNavigation(urlStr, isForMainFrame = true)) {
                                 return true
                             }
                             val targetHost = target.host?.lowercase().orEmpty()
                             if (initialHost.isNotBlank() && targetHost != initialHost && !targetHost.endsWith(".$initialHost")) {
-                                securityMonitor.recordBlocked(target.toString(), "blocked_external_ad_redirect")
+                                navigationGuard.onPopupAttempt(urlStr)
                                 return true
                             }
                             return false
@@ -226,15 +225,8 @@ class BackgroundEmbedSniffer(
                                 mainHandler.postDelayed({ finishNow() }, 1_200L)
                             }
 
-                            val decision = navigationGuard.evaluateSubresource(reqUrl)
-                            if (!decision.allowed) {
-                                securityMonitor.recordBlocked(reqUrl, decision.reason)
-                                return WebResourceResponse(
-                                    "text/plain",
-                                    "utf-8",
-                                    ByteArrayInputStream(ByteArray(0)),
-                                )
-                            }
+                            val blocked = navigationGuard.interceptRequest(request)
+                            if (blocked != null) return blocked
                             return super.shouldInterceptRequest(view, request)
                         }
 
@@ -300,8 +292,8 @@ class BackgroundEmbedSniffer(
                     val nextUrlLine = lines.getOrNull(i + 1)
                     if (nextUrlLine != null && !nextUrlLine.startsWith("#")) {
                         val resolvedUrl = resolveRelativeUrl(masterUrl, nextUrlLine)
-                        val height = Regex("RESOLUTION=\d+x(\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-                        val bw = Regex("BANDWIDTH=(\d+)").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                        val height = Regex("""RESOLUTION=\d+x(\d+)""").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                        val bw = Regex("""BANDWIDTH=(\d+)""").find(line)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
                         val label = when {
                             height >= 2160 -> "4K (2160p)"
                             height > 0 -> "${height}p"

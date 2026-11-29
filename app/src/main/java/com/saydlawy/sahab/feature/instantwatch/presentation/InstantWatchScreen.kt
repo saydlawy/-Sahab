@@ -459,8 +459,8 @@ fun InstantWatchScreen(
                         isTv = isTvItem,
                         tmdbId = item.tmdbId,
                         imdbId = item.imdbId,
-                        season = season,
-                        episode = episode,
+                        seasonNumber = season,
+                        episodeNumber = episode,
                         title = item.title,
                     ) ?: return@mapNotNull null
                     EmbedServerProbeResult(
@@ -595,7 +595,6 @@ fun InstantWatchScreen(
                             episodeNumber = target.third,
                             source = ResolvedPlaybackSource.IsolatedEmbed(
                                 embedUrl = probed.embedUrl,
-                                serverLabel = probed.serverName,
                             ),
                             resumePositionMs = 0L,
                         ),
