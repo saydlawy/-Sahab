@@ -150,7 +150,7 @@ internal fun PrimeCategoryTabs(
                     PrimeCategoryPill(
                         label = Ar.continueWatching,
                         icon = Ic.Play,
-                        accent = PrimeCyan,
+                        accent = Palette.FocusCyan,
                         selected = selectedId == RECENTS_CAT_ID,
                         onClick = { onSelect(RECENTS_CAT_ID) },
                         modifier = Modifier.restorableFocus(screenKey, "prime_cat_$RECENTS_CAT_ID"),
@@ -248,7 +248,7 @@ internal fun PrimeCategoryTabs(
                         .size(32.dp)
                         .focusRequester(searchBtnFocus)
                         .clip(CircleShape)
-                        .background(if (searchBtnFocused) PrimeCyan else Palette.GlassStrong)
+                        .background(if (searchBtnFocused) Palette.FocusCyan else Palette.GlassStrong)
                         .border(if (searchBtnFocused) 2.dp else 1.dp, if (searchBtnFocused) Color.White else Palette.GlassBorder, CircleShape)
                         .onFocusChanged { searchBtnFocused = it.isFocused }
                         .clickable { searchExpanded = true },

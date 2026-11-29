@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.ui.DisplayMode
 import com.saydlawy.sahab.ui.LocalDisplayMode
+import com.saydlawy.sahab.ui.LocalWindowInfo
+import com.saydlawy.sahab.ui.ScreenFormFactor
 import com.saydlawy.sahab.ui.LocalIsTv
 import com.saydlawy.sahab.ui.LocalLightEffects
 import com.saydlawy.sahab.ui.browse.FocusedPosterDetails
@@ -55,7 +58,7 @@ internal fun PrimeBackdrop(details: FocusedPosterDetails?, modifier: Modifier = 
     val hasWideBackdrop = details != null &&
         details.backdropUrl.isNotBlank() &&
         details.backdropUrl != details.poster.image
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxWidth().then(if (compact) Modifier.height(230.dp) else Modifier.fillMaxHeight())) {
         if (details != null) {
             val primaryImageUrl = if (hasWideBackdrop) details.backdropUrl else details.poster.image
             if (!isTv && !lightMode && details.trailerUrl.isNotBlank()) {
@@ -96,7 +99,7 @@ internal fun PrimeBackdrop(details: FocusedPosterDetails?, modifier: Modifier = 
                 .fillMaxSize()
                 .background(
                     if (compact) {
-                        Brush.verticalGradient(listOf(bg.copy(alpha = 0.30f), bg.copy(alpha = 0.75f)))
+                        Brush.verticalGradient(listOf(Color.Transparent, bg.copy(alpha = 0.25f)))
                     } else {
                         Brush.horizontalGradient(colorStops = sideStops)
                     },
@@ -120,7 +123,6 @@ internal fun PrimeBackdrop(details: FocusedPosterDetails?, modifier: Modifier = 
     }
 }
 
-internal val PrimeCyan = Color(0xFF00A8E1)
 
 /** Title block: rank badge (1..10 only), big title, and real metadata line. */
 @Composable
@@ -130,14 +132,25 @@ internal fun PrimeHeroInfo(
     modifier: Modifier = Modifier,
 ) {
     val item = details ?: return
-    val compact = LocalDisplayMode.current == DisplayMode.PHONE_PORTRAIT
+    val formFactor = LocalWindowInfo.current.formFactor
+    val compact = formFactor == ScreenFormFactor.PHONE_PORTRAIT
+    val titleSize = when (formFactor) {
+        ScreenFormFactor.PHONE_PORTRAIT -> 24.sp
+        ScreenFormFactor.TABLET -> 30.sp
+        ScreenFormFactor.TV -> 34.sp
+    }
+    val titleLineHeight = when (formFactor) {
+        ScreenFormFactor.PHONE_PORTRAIT -> 30.sp
+        ScreenFormFactor.TABLET -> 36.sp
+        ScreenFormFactor.TV -> 40.sp
+    }
     val validRank = rank?.takeIf { it in 1..10 }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
         if (validRank != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "#$validRank",
-                    color = PrimeCyan,
+                    color = Palette.FocusCyan,
                     fontSize = if (compact) 12.sp else 14.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
@@ -148,49 +161,53 @@ internal fun PrimeHeroInfo(
         Text(
             text = item.poster.name,
             color = Color.White,
-            fontSize = if (compact) 19.sp else 24.sp,
+            fontSize = titleSize,
+            lineHeight = titleLineHeight,
             fontWeight = FontWeight.Black,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        val ratingValue = RatingSanitizer.parseValid(item.rating)
         val formattedRating = RatingSanitizer.format(item.rating)
-        val formattedRuntime = formatHeroRuntime(item.runtime)
-        val realGenres = item.genre
-            .split(",", "/", "،", "•")
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .joinToString("، ")
-        val metaTail = listOf(
+        val metaParts = listOf(
             item.year.trim(),
-            realGenres,
-            formattedRuntime.trim(),
-        ).filter { it.isNotBlank() }.joinToString("  •  ")
-        if (ratingValue != null || metaTail.isNotBlank()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (ratingValue != null && formattedRating.isNotBlank()) {
-                    val filled = (ratingValue / 2.0).roundToInt().coerceIn(0, 5)
-                    Text(
-                        text = "★".repeat(filled) + "☆".repeat(5 - filled),
-                        color = Palette.Gold,
-                        fontSize = if (compact) 12.sp else 14.sp,
-                    )
-                    Text(
-                        text = formattedRating,
-                        color = Color.White,
-                        fontSize = if (compact) 12.sp else 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+            item.genre.substringBefore(",").trim(),
+            formatHeroRuntime(item.runtime).trim(),
+        ).filter { it.isNotBlank() }
+        if (formattedRating.isNotBlank() || metaParts.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (formattedRating.isNotBlank()) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Palette.Gold.copy(alpha = 0.16f))
+                            .border(1.dp, Palette.Gold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = "★ $formattedRating",
+                            color = Palette.Gold,
+                            fontSize = if (compact) 11.sp else 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                 }
-                if (metaTail.isNotBlank()) {
-                    Text(
-                        text = metaTail,
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = if (compact) 12.sp else 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                metaParts.forEach { part ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Palette.CardSurfaceElevated.copy(alpha = 0.80f))
+                            .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = part,
+                            color = Palette.Text,
+                            fontSize = if (compact) 10.5.sp else 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

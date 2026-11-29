@@ -159,7 +159,7 @@ internal fun PrimeBrowseLayout(
                                 fallbackPoster = fallbackHeroPoster,
                                 modifier = Modifier
                                     .fillMaxWidth(if (isPhone) 1f else 0.54f)
-                                    .padding(top = 12.dp, bottom = 4.dp),
+                                    .padding(top = if (isPhone) 216.dp else 12.dp, bottom = 4.dp),
                             )
                         }
                     }
@@ -218,7 +218,7 @@ private fun PrimeContinueWatchingShelf(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = Ar.continueWatching,
-            color = PrimeCyan,
+            color = Palette.FocusCyan,
             fontSize = if (isPhone) 15.sp else 18.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -288,7 +288,7 @@ private fun PrimeContinueWatchingShelf(
                         ContinueWatchingProgressBar(
                             positionMs = recent.positionMs,
                             durationMs = recent.durationMs,
-                            accentColor = PrimeCyan,
+                            accentColor = Palette.FocusCyan,
                         )
                     }
                 }
@@ -425,7 +425,7 @@ private fun PrimeTile(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
-                    .background(PrimeCyan.copy(alpha = 0.90f), RoundedCornerShape(4.dp))
+                    .background(Palette.FocusCyan.copy(alpha = 0.90f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }

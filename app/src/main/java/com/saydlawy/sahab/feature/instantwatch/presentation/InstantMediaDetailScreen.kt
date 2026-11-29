@@ -165,7 +165,7 @@ internal fun InstantMediaDetailScreen(
                         }
                     }
                     Surface(
-                        color = if (isTvSeries) Color(0xDD1D4ED8) else Color(0xCCFBBF24),
+                        color = if (isTvSeries) Palette.Royal.copy(alpha = 0.88f) else Palette.FocusCyan.copy(alpha = 0.85f),
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(

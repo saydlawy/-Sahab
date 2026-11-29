@@ -234,7 +234,7 @@ private fun SearchResultCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        color = if (item.mediaType == InstantMediaType.TV) Color(0xDD1D4ED8) else Color(0xCCFBBF24),
+                        color = if (item.mediaType == InstantMediaType.TV) Palette.Royal.copy(alpha = 0.88f) else Palette.FocusCyan.copy(alpha = 0.85f),
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
