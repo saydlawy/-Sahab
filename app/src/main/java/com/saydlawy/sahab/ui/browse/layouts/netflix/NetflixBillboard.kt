@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.data.Poster
 import com.saydlawy.sahab.ui.DisplayMode
-import com.saydlawy.sahab.ui.LocalAdaptiveWindowInfo
+import com.saydlawy.sahab.ui.LocalWindowInfo
 import com.saydlawy.sahab.ui.LocalDisplayMode
 import com.saydlawy.sahab.ui.ScreenFormFactor
 import com.saydlawy.sahab.ui.LocalIsTv
@@ -211,15 +211,17 @@ internal fun NetflixHeroInfo(
     modifier: Modifier = Modifier,
 ) {
     val item = details ?: return
-    val formFactor = LocalAdaptiveWindowInfo.current.formFactor
+    val formFactor = LocalWindowInfo.current.formFactor
     val compact = formFactor == ScreenFormFactor.PHONE_PORTRAIT
     val titleSize = when (formFactor) {
         ScreenFormFactor.PHONE_PORTRAIT -> 24.sp
+        ScreenFormFactor.PHONE_LANDSCAPE -> 26.sp
         ScreenFormFactor.TABLET -> 30.sp
         ScreenFormFactor.TV -> 34.sp
     }
     val titleLineHeight = when (formFactor) {
         ScreenFormFactor.PHONE_PORTRAIT -> 30.sp
+        ScreenFormFactor.PHONE_LANDSCAPE -> 32.sp
         ScreenFormFactor.TABLET -> 36.sp
         ScreenFormFactor.TV -> 40.sp
     }
