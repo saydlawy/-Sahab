@@ -1,5 +1,7 @@
 package com.saydlawy.sahab.feature.torrent.data
 
+import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
+import com.saydlawy.sahab.feature.torrent.api.AddonMetaEpisode
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
 import com.saydlawy.sahab.feature.torrent.domain.StreamMetadataParser
@@ -63,6 +65,32 @@ private data class StremioMetaDto(
     val poster: String? = null,
     val releaseInfo: String? = null,
     val imdbRating: String? = null,
+)
+
+@Serializable
+private data class StremioVideoDto(
+    val id: String? = null,
+    val title: String? = null,
+    val name: String? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+)
+
+@Serializable
+private data class StremioMetaDetailDto(
+    val id: String? = null,
+    val imdb_id: String? = null,
+    val type: String? = null,
+    val name: String? = null,
+    val poster: String? = null,
+    val description: String? = null,
+    val releaseInfo: String? = null,
+    val videos: List<StremioVideoDto> = emptyList(),
+)
+
+@Serializable
+private data class StremioMetaDetailResponse(
+    val meta: StremioMetaDetailDto? = null,
 )
 
 @Serializable
@@ -233,6 +261,57 @@ class StremioAddonClient(
         val url = "${target.baseUrl}/stream/${type.lowercase()}/$encodedId.json"
         val raw = withTimeoutOrNull(5_500L) { fetchFromAddon(target, url) }.orEmpty()
         StreamMetadataParser.sortCandidates(raw)
+    }
+
+    suspend fun fetchAddonMeta(
+        addons: List<TorrentAddonConfig>,
+        addonId: String,
+        type: String,
+        itemId: String,
+    ): AddonMetaDetail? = withContext(Dispatchers.IO) {
+        val target = addons.firstOrNull { it.enabled && it.id == addonId && it.baseUrl.startsWith("http") }
+            ?: return@withContext null
+        val encodedId = runCatching { URLEncoder.encode(itemId, "UTF-8").replace("+", "%20") }.getOrDefault(itemId)
+        val url = "${target.baseUrl}/meta/${type.lowercase()}/$encodedId.json"
+        withTimeoutOrNull(5_500L) {
+            runCatching {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) Sahab/1.0")
+                    .header("Accept", "application/json")
+                    .get()
+                    .build()
+                addonHttpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use null
+                    val body = resp.body?.string().orEmpty()
+                    if (body.isBlank()) return@use null
+                    val meta = json.decodeFromString<StremioMetaDetailResponse>(body).meta ?: return@use null
+                    val resolvedId = meta.id?.trim().orEmpty().ifBlank { itemId }
+                    val imdb = meta.imdb_id?.trim()?.takeIf { it.startsWith("tt") }
+                        ?: resolvedId.takeIf { it.startsWith("tt") }
+                    val episodes = meta.videos.mapNotNull { v ->
+                        val vid = v.id?.trim().orEmpty()
+                        if (vid.isBlank()) return@mapNotNull null
+                        AddonMetaEpisode(
+                            id = vid,
+                            title = v.title?.trim().orEmpty().ifBlank { v.name?.trim().orEmpty().ifBlank { "حلقة ${v.episode ?: 1}" } },
+                            season = v.season ?: 1,
+                            episode = v.episode ?: 1,
+                        )
+                    }
+                    AddonMetaDetail(
+                        id = resolvedId,
+                        type = meta.type?.trim().orEmpty().ifBlank { type },
+                        name = meta.name?.trim().orEmpty(),
+                        imdbId = imdb,
+                        posterUrl = meta.poster?.trim()?.takeIf { it.startsWith("http") },
+                        description = meta.description?.trim()?.takeIf { it.isNotBlank() },
+                        releaseYear = meta.releaseInfo?.trim()?.take(4),
+                        episodes = episodes,
+                    )
+                }
+            }.getOrNull()
+        }
     }
 
     suspend fun fetchCatalogRows(

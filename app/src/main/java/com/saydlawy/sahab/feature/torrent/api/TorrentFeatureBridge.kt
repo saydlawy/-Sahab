@@ -7,6 +7,25 @@ import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+
+data class AddonMetaEpisode(
+    val id: String,
+    val title: String,
+    val season: Int = 1,
+    val episode: Int = 1,
+)
+
+data class AddonMetaDetail(
+    val id: String,
+    val type: String,
+    val name: String,
+    val imdbId: String? = null,
+    val posterUrl: String? = null,
+    val description: String? = null,
+    val releaseYear: String? = null,
+    val episodes: List<AddonMetaEpisode> = emptyList(),
+)
+
 interface TorrentFeatureBridge {
     val isFeatureCompiled: Boolean
     val settings: StateFlow<TorrentSettings>
@@ -29,6 +48,8 @@ interface TorrentFeatureBridge {
     suspend fun fetchCatalogRows(forceRefresh: Boolean = false): List<AddonCatalogRow>
 
     suspend fun fetchDirectAddonStreams(addonId: String, type: String, itemId: String): List<TorrentStreamCandidate>
+
+    suspend fun fetchAddonMeta(addonId: String, type: String, itemId: String): AddonMetaDetail?
 
     suspend fun testTorrServerConnection(): Result<String>
 }
@@ -55,6 +76,8 @@ object NoOpTorrentFeatureBridge : TorrentFeatureBridge {
     override suspend fun fetchCatalogRows(forceRefresh: Boolean): List<AddonCatalogRow> = emptyList()
 
     override suspend fun fetchDirectAddonStreams(addonId: String, type: String, itemId: String): List<TorrentStreamCandidate> = emptyList()
+
+    override suspend fun fetchAddonMeta(addonId: String, type: String, itemId: String): AddonMetaDetail? = null
 
     override suspend fun testTorrServerConnection(): Result<String> =
         Result.failure(IllegalStateException("غير متاح في هذه النسخة"))

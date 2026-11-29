@@ -356,17 +356,24 @@ class TmdbRepository(
         }
 
         // Step 3: Fallback search by cleaned title + year
+        val extractedYear = Regex("\\b(19\\d{2}|20\\d{2})\\b").find(title)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val rawClean = title.trim()
-            .replace(Regex("\\s*[\\(\\[]\\s*(?:\\d{3,4}p|4k|uhd|hd|fhd|sd|cam|web[- ]?dl|bluray|\\d{4})\\s*[\\)\\]]", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(?:مشاهدة\\s+وتحميل|تحميل\\s+ومشاهدة|مشاهدة|تحميل)\\s+"), "")
             .replace(Regex("^(?:مسلسل|فيلم|فلم|أنمي|انمي|برنامج|مسرحية|كارتون|كرتون)\\s+"), "")
+            .replace(Regex("\\s*[-–|:]?\\s*(?:الحلقة|حلقة|الموسم|موسم|الجزء|جزء)\\s+.*$"), "")
+            .replace(Regex("\\s*[\\(\\[]\\s*(?:\\d{3,4}p|4k|uhd|hd|fhd|sd|cam|web[- ]?dl|bluray|\\d{4})\\s*[\\)\\]]", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+(?:مترجم|مدبلج|اون\\s*لاين|أون\\s*لاين|كامل|كاملة|مجان[اً]?|بجودة|عالية|HD|FHD|4K|UHD|WEB[- ]?DL|BluRay|1080p|720p).*$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+(?:19\\d{2}|20\\d{2})\\b.*$"), "")
+            .replace(Regex("\\s+[-–|:]\\s*$"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
         val cleanTitle = rawClean.ifBlank { title.trim() }
         if (cleanTitle.isBlank()) return@withContext null
-        val targetYear = releaseYear?.trim()?.take(4)?.toIntOrNull()
-        val candidates = searchMulti(cleanTitle).ifEmpty {
-            if (cleanTitle != title.trim()) searchMulti(title.trim()) else emptyList()
-        }
+        val targetYear = releaseYear?.trim()?.take(4)?.toIntOrNull() ?: extractedYear
+        val noTrailingNum = cleanTitle.replace(Regex("\\s+\\d{1,2}$"), "").trim()
+        val candidates = searchMulti(cleanTitle)
+            .ifEmpty { if (noTrailingNum.isNotBlank() && noTrailingNum != cleanTitle) searchMulti(noTrailingNum) else emptyList() }
+            .ifEmpty { if (cleanTitle != title.trim()) searchMulti(title.trim()) else emptyList() }
         if (candidates.isEmpty()) return@withContext null
 
         val best = candidates.firstOrNull { it.mediaType == preferredType && (targetYear == null || it.releaseYear == targetYear) }

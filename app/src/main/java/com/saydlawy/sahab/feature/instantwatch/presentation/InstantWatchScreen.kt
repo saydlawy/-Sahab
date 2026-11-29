@@ -227,12 +227,43 @@ fun InstantWatchScreen(
                 }
             }
 
-            // Direct playback fallback from the addon itself (for Live TV or non-TMDB items)
+            // Step 2: Try addon /meta/ endpoint (may provide IMDb ID, cleaner title, or episode IDs for series)
+            var streamTargetId = addonItem.id
+            var streamTargetType = addonItem.type
+            if (!isLiveChannel) {
+                val addonMeta = sessionManager.torrentBridge.fetchAddonMeta(
+                    addonId = addonItem.addonId,
+                    type = addonItem.type,
+                    itemId = addonItem.id,
+                )
+                if (addonMeta != null) {
+                    val metaResolved = sessionManager.tmdbRepository.resolveAddonItemToTmdb(
+                        rawId = addonMeta.imdbId ?: addonMeta.id,
+                        rawType = addonMeta.type,
+                        title = addonMeta.name.ifBlank { addonItem.title },
+                        releaseYear = addonMeta.releaseYear ?: addonItem.releaseYear,
+                    )
+                    if (metaResolved != null) {
+                        isLoading = false
+                        statusMessage = null
+                        handleMediaSelected(metaResolved)
+                        return@launch
+                    }
+                    // For series without TMDB match, Stremio addons serve streams under episode video.id
+                    val firstEp = addonMeta.episodes.firstOrNull()
+                    if (firstEp != null) {
+                        streamTargetId = firstEp.id
+                        streamTargetType = addonMeta.type
+                    }
+                }
+            }
+
+            // Step 3: Direct playback fallback from the addon itself (for Live TV or non-TMDB items)
             statusMessage = "جارٍ جلب البث المباشر لـ ${addonItem.title}..."
             val directStreams = sessionManager.torrentBridge.fetchDirectAddonStreams(
                 addonId = addonItem.addonId,
-                type = addonItem.type,
-                itemId = addonItem.id,
+                type = streamTargetType,
+                itemId = streamTargetId,
             )
             val best = directStreams.firstOrNull()
             if (best == null) {

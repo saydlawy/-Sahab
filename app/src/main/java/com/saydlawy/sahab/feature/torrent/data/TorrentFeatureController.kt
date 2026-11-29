@@ -1,6 +1,7 @@
 package com.saydlawy.sahab.feature.torrent.data
 
 import android.content.Context
+import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
 import com.saydlawy.sahab.feature.torrent.api.TorrentFeatureBridge
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
@@ -60,6 +61,16 @@ class TorrentFeatureController(
         val cur = preferences.current
         if (!cur.enabled || !cur.hasConfiguredAddons) return emptyList()
         return addonClient.fetchDirectAddonStreams(cur.addons, addonId, type, itemId)
+    }
+
+    override suspend fun fetchAddonMeta(
+        addonId: String,
+        type: String,
+        itemId: String,
+    ): AddonMetaDetail? {
+        val cur = preferences.current
+        if (!cur.enabled || !cur.hasConfiguredAddons) return null
+        return addonClient.fetchAddonMeta(cur.addons, addonId, type, itemId)
     }
 
     override suspend fun fetchStreams(
