@@ -20,9 +20,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -379,13 +376,11 @@ fun TorrentSettingsPanel(
                                             )
                                             IconButton(
                                                 onClick = { expandedActionsAddonId = if (isGearOpen) null else addon.id },
-                                                modifier = Modifier.size(36.dp),
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Settings,
-                                                    contentDescription = "إعدادات الإضافة",
-                                                    tint = if (isGearOpen) Color.White else Palette.TextDim,
-                                                    modifier = Modifier.size(20.dp),
+                                                Text(
+                                                    text = "⚙",
+                                                    color = if (isGearOpen) Color.White else Palette.TextDim,
+                                                    fontSize = 18.sp,
                                                 )
                                             }
                                         }

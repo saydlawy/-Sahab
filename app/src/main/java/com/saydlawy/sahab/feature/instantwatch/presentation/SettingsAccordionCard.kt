@@ -6,10 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,10 +60,10 @@ fun SettingsAccordionCard(
                         Text(subtitle, color = Palette.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = Palette.TextDim,
+                Text(
+                    text = if (expanded) "▲" else "▼",
+                    color = Palette.TextDim,
+                    fontSize = 12.sp,
                 )
             }
             AnimatedVisibility(visible = expanded) {
@@ -115,11 +111,10 @@ fun CompactGearItemRow(
                 }
                 Switch(checked = checked, onCheckedChange = onCheckedChange)
                 IconButton(onClick = onToggleGear, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = "إعدادات العنصر",
-                        tint = if (expanded) Color.White else Palette.TextDim,
-                        modifier = Modifier.size(20.dp),
+                    Text(
+                        text = "⚙",
+                        color = if (expanded) Color.White else Palette.TextDim,
+                        fontSize = 18.sp,
                     )
                 }
             }
