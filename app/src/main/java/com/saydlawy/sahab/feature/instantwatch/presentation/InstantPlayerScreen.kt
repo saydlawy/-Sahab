@@ -567,12 +567,12 @@ fun InstantPlayerScreen(
                     if (showTopBar) controlsPing++
                 },
                 onDoubleTapLeft = {
-                    if (gestureNativeActive) media3Controller.seekBy(-10_000L)
-                    else webViewController.seekBy(-10_000L)
+                    if (gestureNativeActive) media3Controller.seekBy(-10)
+                    else webViewController.seekBy(-10)
                 },
                 onDoubleTapRight = {
-                    if (gestureNativeActive) media3Controller.seekBy(10_000L)
-                    else webViewController.seekBy(10_000L)
+                    if (gestureNativeActive) media3Controller.seekBy(10)
+                    else webViewController.seekBy(10)
                 },
                 onDoubleTapCenter = {
                     if (gestureNativeActive) media3Controller.togglePlayback()
