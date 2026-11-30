@@ -312,11 +312,10 @@ fun InstantPlayerScreen(
     }
 
     LaunchedEffect(session) {
-        if (isEmbedSource || session.releaseHint.isNullOrBlank()) return@LaunchedEffect
         if (!settings.autoArabicSubtitles || subtitleCues.isNotEmpty()) return@LaunchedEffect
-        delay(1800L)
+        delay(1200L)
         if (subtitleCues.isNotEmpty()) return@LaunchedEffect
-        val hasEmbeddedArabic = embeddedSubtitleTracks.any { track ->
+        val hasEmbeddedArabic = !isEmbedSource && embeddedSubtitleTracks.any { track ->
             val l = track.label.lowercase()
             l.contains("arab") || l.contains("عرب") || l == "ar" || l == "ara"
         }
@@ -350,9 +349,15 @@ fun InstantPlayerScreen(
             if (sessionManager.onlineSubtitleFetcher.isLikelyPersian(raw)) continue
             val parsed = SubtitleParser.parse(raw)
             if (parsed.isNotEmpty()) {
-                subtitleCues = parsed
+                val synced = SubtitleSyncEngine.syncByDuration(parsed, playbackDurMs)
+                subtitleCues = if (synced.applied) synced.cues else parsed
                 subtitlesVisible = true
-                onlineStatus = "تمت المزامنة تلقائياً: ${opt.label} (${parsed.size} سطر)"
+                if (isEmbedSource) embedTimerRunning = true
+                onlineStatus = if (synced.applied) {
+                    "تم تركيب ومزامنة: ${opt.label} (${synced.label})"
+                } else {
+                    "تم التركيب تلقائياً: ${opt.label} (${parsed.size} سطر)"
+                }
                 break
             }
         }
