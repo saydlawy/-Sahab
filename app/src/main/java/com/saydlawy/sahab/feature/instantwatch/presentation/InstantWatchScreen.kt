@@ -293,13 +293,14 @@ fun InstantWatchScreen(
                         imdbId = addonItem.id.takeIf { it.startsWith("tt") },
                         rating = addonItem.rating,
                     )
+                    val resumePos = sessionManager.orchestrator.getResumePositionMs(fallbackItem.contentKey, null, null)
                     sessionManager.startSession(
                         ActivePlaybackSession(
                             item = fallbackItem,
                             seasonNumber = null,
                             episodeNumber = null,
                             source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
-                            resumePositionMs = 0L,
+                            resumePositionMs = resumePos,
                             headers = res.headers,
                             torrServerHashToCleanup = res.torrServerHashToCleanup,
                             releaseHint = best.rawTitle,
@@ -548,13 +549,14 @@ fun InstantWatchScreen(
                         when (val res = sessionManager.torrentBridge.resolveForPlayback(candidate)) {
                             is TorrentResolutionResult.Ready -> {
                                 resolvingTorrentId = null
+                                val resumePos = sessionManager.orchestrator.getResumePositionMs(tItem.contentKey, tSeason, tEp)
                                 sessionManager.startSession(
                                     ActivePlaybackSession(
                                         item = tItem,
                                         seasonNumber = tSeason,
                                         episodeNumber = tEp,
                                         source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
-                                        resumePositionMs = 0L,
+                                        resumePositionMs = resumePos,
                                         headers = res.headers,
                                         torrServerHashToCleanup = res.torrServerHashToCleanup,
                                         releaseHint = candidate.rawTitle,
@@ -577,30 +579,44 @@ fun InstantWatchScreen(
                 hasConfiguredEmbedServers = embedServers.any { it.enabled },
                 onSelectEmbedQuality = { quality ->
                     val target = activeTarget ?: Triple(r.item, null, null)
-                    sessionManager.startSession(
-                        ActivePlaybackSession(
-                            item = target.first,
-                            seasonNumber = target.second,
-                            episodeNumber = target.third,
-                            source = ResolvedPlaybackSource.NativeMedia3(streamUrl = quality.streamUrl),
-                            resumePositionMs = 0L,
-                            headers = quality.headers,
-                        ),
-                    )
+                    scope.launch {
+                        val resumePos = sessionManager.orchestrator.getResumePositionMs(
+                            target.first.contentKey,
+                            target.second,
+                            target.third,
+                        )
+                        sessionManager.startSession(
+                            ActivePlaybackSession(
+                                item = target.first,
+                                seasonNumber = target.second,
+                                episodeNumber = target.third,
+                                source = ResolvedPlaybackSource.NativeMedia3(streamUrl = quality.streamUrl),
+                                resumePositionMs = resumePos,
+                                headers = quality.headers,
+                            ),
+                        )
+                    }
                 },
                 onOpenEmbedWebView = { probed ->
                     val target = activeTarget ?: Triple(r.item, null, null)
-                    sessionManager.startSession(
-                        ActivePlaybackSession(
-                            item = target.first,
-                            seasonNumber = target.second,
-                            episodeNumber = target.third,
-                            source = ResolvedPlaybackSource.IsolatedEmbed(
-                                embedUrl = probed.embedUrl,
+                    scope.launch {
+                        val resumePos = sessionManager.orchestrator.getResumePositionMs(
+                            target.first.contentKey,
+                            target.second,
+                            target.third,
+                        )
+                        sessionManager.startSession(
+                            ActivePlaybackSession(
+                                item = target.first,
+                                seasonNumber = target.second,
+                                episodeNumber = target.third,
+                                source = ResolvedPlaybackSource.IsolatedEmbed(
+                                    embedUrl = probed.embedUrl,
+                                ),
+                                resumePositionMs = resumePos,
                             ),
-                            resumePositionMs = 0L,
-                        ),
-                    )
+                        )
+                    }
                 },
                 onRetryEmbedSources = {
                     val target = activeTarget ?: Triple(r.item, null, null)

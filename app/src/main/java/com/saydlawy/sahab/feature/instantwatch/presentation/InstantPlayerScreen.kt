@@ -10,6 +10,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import com.saydlawy.sahab.ui.player.SahabMediaSessionBridge
+import com.saydlawy.sahab.ui.player.TouchGestureOverlay
+import com.saydlawy.sahab.util.isTelevision
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -109,6 +112,7 @@ import com.saydlawy.sahab.feature.instantwatch.player.NativeMedia3Player
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import com.saydlawy.sahab.feature.instantwatch.player.SubtitleCue
 import com.saydlawy.sahab.feature.instantwatch.player.SubtitleOverlay
+import com.saydlawy.sahab.feature.instantwatch.player.SubtitleSyncEngine
 import com.saydlawy.sahab.feature.instantwatch.player.SubtitleParser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -130,6 +134,14 @@ fun InstantPlayerScreen(
 
     // Top bar visibility (compact & collapsible)
     var showTopBar by remember { mutableStateOf(true) }
+    val isTvDevice = remember(context) { isTelevision(context) }
+    val inPipMode by SahabMediaSessionBridge.inPipMode.collectAsState()
+    DisposableEffect(isTvDevice) {
+        SahabMediaSessionBridge.pipAllowed = !isTvDevice
+        onDispose {
+            SahabMediaSessionBridge.pipAllowed = false
+        }
+    }
 
     // Subtitle & Sync state
     var showSubtitlePanel by remember { mutableStateOf(false) }
@@ -546,6 +558,27 @@ fun InstantPlayerScreen(
                 fontSizeSp = subtitleFontSizeSp,
                 visible = subtitlesVisible,
             )
+            val gestureNativeActive = session.source is ResolvedPlaybackSource.NativeMedia3 ||
+                (useExoPlayer && sniffedStream != null)
+            TouchGestureOverlay(
+                enabled = !isTvDevice && !inPipMode && !anyPanelOpen,
+                onSingleTap = {
+                    showTopBar = !showTopBar
+                    if (showTopBar) controlsPing++
+                },
+                onDoubleTapLeft = {
+                    if (gestureNativeActive) media3Controller.seekBy(-10_000L)
+                    else webViewController.seekBy(-10_000L)
+                },
+                onDoubleTapRight = {
+                    if (gestureNativeActive) media3Controller.seekBy(10_000L)
+                    else webViewController.seekBy(10_000L)
+                },
+                onDoubleTapCenter = {
+                    if (gestureNativeActive) media3Controller.togglePlayback()
+                    else webViewController.togglePlayback()
+                },
+            )
         }
 
         // Cinematic responsive floating top bar
@@ -558,7 +591,7 @@ fun InstantPlayerScreen(
                 }
             }
         }
-        if (showTopBar && !anyPanelOpen) {
+        if (showTopBar && !anyPanelOpen && !inPipMode) {
             // 1. Floating Top Pure-Black Glass Card (Clock on left, Title + Back circle on right)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(
@@ -1566,6 +1599,22 @@ fun InstantPlayerScreen(
                 onToggleVisible = { subtitlesVisible = it },
                 onAdjustOffset = { delta -> subtitleOffsetMs += delta },
                 onResetOffset = { subtitleOffsetMs = 0L },
+                onAutoSyncDuration = {
+                    val res = SubtitleSyncEngine.syncByDuration(subtitleCues, playbackDurMs)
+                    if (res.applied) {
+                        subtitleCues = res.cues
+                    }
+                    onlineStatus = res.label
+                },
+                onSnapSpeechStart = {
+                    val newOffset = SubtitleSyncEngine.computeSpeechStartOffsetMs(subtitleCues, playbackPosMs)
+                    if (newOffset != null) {
+                        subtitleOffsetMs = newOffset
+                        onlineStatus = "تم ضبط بداية الكلام (${String.format("%+.1f", newOffset / 1000.0)} ث)"
+                    } else {
+                        onlineStatus = "لا توجد ترجمة محمّلة لضبطها"
+                    }
+                },
                 onAdjustFontSize = { delta ->
                     subtitleFontSizeSp = (subtitleFontSizeSp + delta).coerceIn(12, 32)
                 },
@@ -1643,6 +1692,8 @@ private fun SubtitleSyncControlPanel(
     onToggleVisible: (Boolean) -> Unit,
     onAdjustOffset: (Long) -> Unit,
     onResetOffset: () -> Unit,
+    onAutoSyncDuration: () -> Unit,
+    onSnapSpeechStart: () -> Unit,
     onAdjustFontSize: (Int) -> Unit,
     onToggleEmbedTimer: () -> Unit,
     onResetEmbedTimer: () -> Unit,
@@ -1908,6 +1959,19 @@ private fun SubtitleSyncControlPanel(
             SyncStepButton("-10ث", Modifier.weight(1f)) { onAdjustOffset(-10_000L) }
             SyncStepButton("+10ث", Modifier.weight(1f)) { onAdjustOffset(10_000L) }
             SyncStepButton("+30ث", Modifier.weight(1f)) { onAdjustOffset(30_000L) }
+        }
+        if (hasSubtitles) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SyncStepButton("مزامنة المدة / FPS", Modifier.weight(1f), highlight = true) {
+                    onAutoSyncDuration()
+                }
+                SyncStepButton("بداية الكلام الآن", Modifier.weight(1f), highlight = true) {
+                    onSnapSpeechStart()
+                }
+            }
         }
 
         // Font size

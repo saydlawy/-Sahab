@@ -797,21 +797,30 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures(onTap = {
-                                    if (showEpisodesDrawer) {
-                                        showEpisodesDrawer = false
-                                    } else if (showQuickChannelsDrawer) {
-                                        showQuickChannelsDrawer = false
-                                    } else {
-                                        controlsVisible = !controlsVisible
-                                    }
-                                    interactions++
-                                })
-                            },
+                    TouchGestureOverlay(
+                        enabled = !isTv && !isInPipMode,
+                        onSingleTap = {
+                            if (showEpisodesDrawer) {
+                                showEpisodesDrawer = false
+                            } else if (showQuickChannelsDrawer) {
+                                showQuickChannelsDrawer = false
+                            } else {
+                                controlsVisible = !controlsVisible
+                            }
+                            interactions++
+                        },
+                        onDoubleTapLeft = {
+                            if (canSeek) seekBy(-10_000L)
+                            interactions++
+                        },
+                        onDoubleTapRight = {
+                            if (canSeek) seekBy(10_000L)
+                            interactions++
+                        },
+                        onDoubleTapCenter = {
+                            togglePlay()
+                            interactions++
+                        },
                     )
 
                     if ((buffering || reconnecting) && error == null) {

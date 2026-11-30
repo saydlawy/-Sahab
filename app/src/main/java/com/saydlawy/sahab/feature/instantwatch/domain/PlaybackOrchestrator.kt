@@ -142,6 +142,20 @@ class PlaybackOrchestrator(
         )
     }
 
+    suspend fun getResumePositionMs(
+        contentKey: String,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ): Long {
+        if (!preferences.isEnabled || !preferences.settings.value.saveProgressLocally) return 0L
+        val saved = historyDao.getByKey(contentKey) ?: return 0L
+        return if (saved.seasonNumber == seasonNumber && saved.episodeNumber == episodeNumber) {
+            saved.positionMs.coerceAtLeast(0L)
+        } else {
+            0L
+        }
+    }
+
     suspend fun clearHistory() {
         historyDao.clearAll()
     }
