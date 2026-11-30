@@ -65,7 +65,7 @@ class AdBlockHostEngine {
                 line = line.removePrefix("||").substringBefore('^').substringBefore('/').substringBefore('$')
             } else {
                 // Hosts format: 0.0.0.0 example.com or 127.0.0.1 example.com
-                val parts = line.split(Regex("\s+"))
+                val parts = line.split(Regex("\\s+"))
                 line = if (parts.size >= 2 && (parts[0] == "0.0.0.0" || parts[0] == "127.0.0.1")) {
                     parts[1]
                 } else {
