@@ -51,7 +51,7 @@ data class CustomEmbedServer(
         episodeNumber: Int?,
         title: String = "",
     ): String {
-        val rawTemplate = if (isTv && tvUrlTemplate.isNotBlank()) {
+        val rawTemplate = if (isTv) {
             tvUrlTemplate.trim()
         } else {
             movieUrlTemplate.trim()
@@ -60,6 +60,8 @@ data class CustomEmbedServer(
         val s = (seasonNumber ?: 1).toString()
         val e = (episodeNumber ?: 1).toString()
         val cleanImdb = imdbId?.trim().orEmpty()
+        if (rawTemplate.contains("{tmdb}", ignoreCase = true) && tmdbId <= 0) return ""
+        if (rawTemplate.contains("{imdb}", ignoreCase = true) && cleanImdb.isBlank()) return ""
         val encodedTitle = runCatching { URLEncoder.encode(title.trim(), "UTF-8") }.getOrDefault("")
         return rawTemplate
             .replace("{tmdb}", tmdbId.toString(), ignoreCase = true)

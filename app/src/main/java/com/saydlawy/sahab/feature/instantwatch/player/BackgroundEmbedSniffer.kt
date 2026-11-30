@@ -254,10 +254,22 @@ class BackgroundEmbedSniffer(
         streamUrl: String,
         headers: Map<String, String>,
     ): List<SniffedQualityOption> = withContext(Dispatchers.IO) {
-        val lower = streamUrl.lowercase().substringBefore('?')
+        val lower = streamUrl.lowercase().substringBefore('?').substringBefore('#')
         if (lower.endsWith(".m3u8")) {
             val variants = parseHlsMasterVariants(serverId, streamUrl, headers)
-            if (variants.isNotEmpty()) return@withContext variants
+            if (variants.isNotEmpty()) {
+                if (isLikelyShortAdM3u8(variants.first().streamUrl, headers)) {
+                    return@withContext emptyList()
+                }
+                return@withContext variants
+            }
+            if (isLikelyShortAdM3u8(streamUrl, headers)) {
+                return@withContext emptyList()
+            }
+        } else if (lower.endsWith(".mp4")) {
+            if (isLikelyShortAdMp4(streamUrl, headers)) {
+                return@withContext emptyList()
+            }
         }
         listOf(
             SniffedQualityOption(
@@ -268,6 +280,41 @@ class BackgroundEmbedSniffer(
             )
         )
     }
+
+    private fun isLikelyShortAdM3u8(
+        playlistUrl: String,
+        headers: Map<String, String>,
+    ): Boolean = runCatching {
+        val reqBuilder = Request.Builder().url(playlistUrl)
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        val body = okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+            if (!resp.isSuccessful) return false
+            resp.body?.string().orEmpty()
+        }
+        if (!body.contains("#EXTINF:")) return false
+        var totalSeconds = 0.0
+        for (line in body.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("#EXTINF:")) {
+                val sec = trimmed.removePrefix("#EXTINF:").substringBefore(',').trim().toDoubleOrNull()
+                if (sec != null && sec > 0.0) totalSeconds += sec
+            }
+        }
+        totalSeconds in 0.1..179.9
+    }.getOrDefault(false)
+
+    private fun isLikelyShortAdMp4(
+        mp4Url: String,
+        headers: Map<String, String>,
+    ): Boolean = runCatching {
+        val reqBuilder = Request.Builder().url(mp4Url).head()
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+            if (!resp.isSuccessful) return false
+            val len = resp.header("Content-Length")?.toLongOrNull() ?: return false
+            len in 1L until (15L * 1024L * 1024L)
+        }
+    }.getOrDefault(false)
 
     private fun parseHlsMasterVariants(
         serverId: String,

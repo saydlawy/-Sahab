@@ -10,6 +10,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -225,7 +231,7 @@ fun InstantPlayerScreen(
     var controlsPing by remember { mutableIntStateOf(0) }
     LaunchedEffect(showTopBar, anyPanelOpen, controlsPing) {
         if (showTopBar && !anyPanelOpen) {
-            delay(5_000L)
+            delay(6_500L)
             showTopBar = false
         }
     }
@@ -357,7 +363,17 @@ fun InstantPlayerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (showTopBar && !anyPanelOpen) {
+                    controlsPing++
+                } else if (!showTopBar && !anyPanelOpen && (event.key == Key.DirectionUp || event.key == Key.Menu)) {
+                    showTopBar = true
+                    controlsPing++
+                    return@onPreviewKeyEvent true
+                }
+                false
+            },
     ) {
         if (errorMessage != null) {
             Column(
@@ -594,6 +610,12 @@ fun InstantPlayerScreen(
                     controlsPing++
                     if (isNativeActive) media3Controller.seekBy(delta) else webViewController.seekBy(delta)
                 }
+                val triggerSeekTo: (Long) -> Unit = { targetMs ->
+                    controlsPing++
+                    val clamped = if (playbackDurMs > 0L) targetMs.coerceIn(0L, playbackDurMs) else targetMs.coerceAtLeast(0L)
+                    playbackPosMs = clamped
+                    if (isNativeActive) media3Controller.seekTo(clamped) else webViewController.seekTo(clamped)
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Column(
                         modifier = Modifier
@@ -611,27 +633,64 @@ fun InstantPlayerScreen(
                         val progress = if (safeDur > 0L) (safePos.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f) else 0f
                         val remaining = (safeDur - safePos).coerceAtLeast(0L)
 
-                        // Progress Track with Red/White Target Thumb
+                        // Interactive Progress Track (Touch tap/drag + TV Remote focus & D-pad left/right)
+                        var seekBarFocused by remember { mutableStateOf(false) }
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(20.dp),
+                                .height(28.dp)
+                                .onFocusChanged { seekBarFocused = it.isFocused }
+                                .focusable()
+                                .onKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown) {
+                                        when (event.key) {
+                                            Key.DirectionLeft -> {
+                                                triggerSeekDelta(-10)
+                                                true
+                                            }
+                                            Key.DirectionRight -> {
+                                                triggerSeekDelta(10)
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                }
+                                .pointerInput(safeDur) {
+                                    if (safeDur <= 0L) return@pointerInput
+                                    detectTapGestures { offset ->
+                                        val w = size.width.toFloat().coerceAtLeast(1f)
+                                        val ratio = (offset.x / w).coerceIn(0f, 1f)
+                                        triggerSeekTo((safeDur * ratio).toLong())
+                                    }
+                                }
+                                .pointerInput(safeDur) {
+                                    if (safeDur <= 0L) return@pointerInput
+                                    detectHorizontalDragGestures { change, _ ->
+                                        change.consume()
+                                        val w = size.width.toFloat().coerceAtLeast(1f)
+                                        val ratio = (change.position.x / w).coerceIn(0f, 1f)
+                                        triggerSeekTo((safeDur * ratio).toLong())
+                                    }
+                                },
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             val trackW = maxWidth
-                            val thumbSize = 18.dp
+                            val thumbSize = if (seekBarFocused) 22.dp else 18.dp
                             val thumbOffset = ((trackW - thumbSize) * progress).coerceAtLeast(0.dp)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(4.dp)
+                                    .height(if (seekBarFocused) 6.dp else 4.dp)
                                     .clip(CircleShape)
                                     .background(Color(0x2EFFFFFF)),
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(progress)
-                                        .height(4.dp)
+                                        .height(if (seekBarFocused) 6.dp else 4.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFE11D48)),
                                 )
@@ -642,7 +701,11 @@ fun InstantPlayerScreen(
                                     .size(thumbSize)
                                     .clip(CircleShape)
                                     .background(Color(0xFFE11D48))
-                                    .border(1.dp, Color(0x66FFFFFF), CircleShape),
+                                    .border(
+                                        width = if (seekBarFocused) 2.5.dp else 1.dp,
+                                        color = if (seekBarFocused) Color.White else Color(0x66FFFFFF),
+                                        shape = CircleShape,
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
@@ -810,12 +873,15 @@ fun InstantPlayerScreen(
                                 }
                             }
                         } else {
-                            // Landscape / TV: Exact single-row layout matching screenshot
-                            Box(modifier = Modifier.fillMaxWidth()) {
+                            // Landscape / TV: Single non-overlapping row (tools on start, transport on end/center)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
                                 Row(
-                                    modifier = Modifier.align(Alignment.CenterStart),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     CinemaIconSquareButton(
                                         iconType = "hide",
@@ -890,9 +956,8 @@ fun InstantPlayerScreen(
                                 }
 
                                 Row(
-                                    modifier = Modifier.align(Alignment.Center),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     CinemaIconCircleButton(
                                         iconType = "prev",

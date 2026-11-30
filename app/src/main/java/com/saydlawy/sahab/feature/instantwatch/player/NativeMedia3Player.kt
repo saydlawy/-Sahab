@@ -131,6 +131,7 @@ private fun formatLanguageLabel(lang: String?, fallbackLabel: String?, index: In
 class Media3PlayerController {
     internal var onToggle: (() -> Unit)? = null
     internal var onSeekBy: ((Int) -> Unit)? = null
+    internal var onSeekTo: ((Long) -> Unit)? = null
     internal var onSelectAudio: ((groupIndex: Int, trackIndex: Int) -> Unit)? = null
     internal var onSelectSubtitle: ((groupIndex: Int, trackIndex: Int) -> Unit)? = null
     internal var onDisableEmbeddedSubtitle: (() -> Unit)? = null
@@ -156,6 +157,7 @@ class Media3PlayerController {
 
     fun togglePlayback() = onToggle?.invoke() ?: Unit
     fun seekBy(deltaSec: Int) = onSeekBy?.invoke(deltaSec) ?: Unit
+    fun seekTo(positionMs: Long) = onSeekTo?.invoke(positionMs) ?: Unit
     fun selectAudioTrack(groupIndex: Int, trackIndex: Int) = onSelectAudio?.invoke(groupIndex, trackIndex) ?: Unit
     fun selectEmbeddedSubtitle(groupIndex: Int, trackIndex: Int) = onSelectSubtitle?.invoke(groupIndex, trackIndex) ?: Unit
     fun disableEmbeddedSubtitle() = onDisableEmbeddedSubtitle?.invoke() ?: Unit
@@ -381,6 +383,10 @@ fun NativeMedia3Player(
         controller?.onSeekBy = { deltaSec ->
             seekBy(deltaSec * 1_000L)
         }
+        controller?.onSeekTo = { positionMs ->
+            val dur = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            exoPlayer.seekTo(positionMs.coerceIn(0L, dur))
+        }
         controller?.onSelectAudio = { gIdx, tIdx ->
             val group = exoPlayer.currentTracks.groups.getOrNull(gIdx)
             if (group != null && group.type == C.TRACK_TYPE_AUDIO) {
@@ -415,6 +421,7 @@ fun NativeMedia3Player(
         onDispose {
             controller?.onToggle = null
             controller?.onSeekBy = null
+            controller?.onSeekTo = null
             controller?.onSelectAudio = null
             controller?.onSelectSubtitle = null
             controller?.onDisableEmbeddedSubtitle = null

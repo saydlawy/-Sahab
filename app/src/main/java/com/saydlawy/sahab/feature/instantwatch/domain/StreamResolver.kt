@@ -57,22 +57,27 @@ class StreamResolver(
             }
         }
 
-        val activeServer = preferences.embedServers.value.firstOrNull { it.enabled }
-            ?: return ResolvedPlaybackSource.Rejected(
+        val enabledServers = preferences.embedServers.value.filter { it.enabled }
+        if (enabledServers.isEmpty()) {
+            return ResolvedPlaybackSource.Rejected(
                 "لا توجد سيرفرات Embed مفعّلة. أضف سيرفراً من إعدادات المشاهدة الفورية أو اختر مصدراً من Stremio / التورنت."
             )
-
-        val builtUrl = activeServer.buildUrl(
-            tmdbId = item.tmdbId,
-            imdbId = item.imdbId,
-            isTv = item.mediaType == InstantMediaType.TV,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            title = item.originalTitle.ifBlank { item.title },
-        )
-        if (builtUrl.isBlank()) {
-            return ResolvedPlaybackSource.Rejected("تعذر بناء رابط التشغيل من السيرفر «${activeServer.name}».")
         }
+
+        val resolvedPair = enabledServers.firstNotNullOfOrNull { srv ->
+            val u = srv.buildUrl(
+                tmdbId = item.tmdbId,
+                imdbId = item.imdbId,
+                isTv = item.mediaType == InstantMediaType.TV,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber,
+                title = item.originalTitle.ifBlank { item.title },
+            )
+            if (u.isNotBlank()) srv to u else null
+        } ?: return ResolvedPlaybackSource.Rejected(
+            "تعذر بناء رابط تشغيل صالح من السيرفرات المفعّلة (تأكد من وجود قالب مناسب للمسلسل/الفيلم أو معرّف TMDB/IMDb)."
+        )
+        val builtUrl = resolvedPair.second
 
         val urlCheck = securityPolicy.validateUrl(builtUrl, requireTrustedHost = false)
         if (!urlCheck.isAllowed) {

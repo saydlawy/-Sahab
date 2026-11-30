@@ -17,6 +17,12 @@ class WebViewSecurityPolicy {
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
 
+        // Strip Android WebView markers ("; wv", "Version/x.y") to avoid anti-bot / robot checks on embed servers
+        val cleanUa = settings.userAgentString
+            .replace("; wv", "")
+            .replace(Regex("Version/\\d+\\.\\d+\\s+"), "")
+        settings.userAgentString = cleanUa
+
         // Block popups and multiple windows
         settings.javaScriptCanOpenWindowsAutomatically = false
         settings.setSupportMultipleWindows(false)

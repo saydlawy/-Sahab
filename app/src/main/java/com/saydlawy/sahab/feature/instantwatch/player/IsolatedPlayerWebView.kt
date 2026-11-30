@@ -93,6 +93,7 @@ data class EmbedPlaybackSync(
 class WebViewPlayerController {
     internal var onToggle: (() -> Unit)? = null
     internal var onSeekBy: ((Int) -> Unit)? = null
+    internal var onSeekTo: ((Long) -> Unit)? = null
     internal var onToggleMute: (() -> Unit)? = null
 
     fun togglePlayback() {
@@ -103,10 +104,56 @@ class WebViewPlayerController {
         onSeekBy?.invoke(deltaSec)
     }
 
+    fun seekTo(positionMs: Long) {
+        onSeekTo?.invoke(positionMs)
+    }
+
     fun toggleMute() {
         onToggleMute?.invoke()
     }
 }
+
+private const val DOM_AD_CLEANER_JS = """
+(function() {
+  if (window.__sahabAdCleanerInstalled) return;
+  window.__sahabAdCleanerInstalled = true;
+  try { window.open = function() { return null; }; } catch(e) {}
+  var adRx = /(bonus|welcome\s+package|vip\s+host|exclusive\s+.*vip|casino|1xbet|bet365|melbet|linebet|mostbet|promo\s*code|free\s*spins|claim\s*now|get\s*bonus)/i;
+  function isPlayerNode(el) {
+    if (!el || el === document.body || el === document.documentElement) return true;
+    if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return true;
+    if (el.querySelector && el.querySelector('video')) return true;
+    return false;
+  }
+  function cleanAds() {
+    try {
+      var nodes = document.querySelectorAll('div, section, aside, a, ins, iframe');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (isPlayerNode(el)) continue;
+        var st = window.getComputedStyle(el);
+        var pos = st ? st.position : '';
+        var z = st ? (parseInt(st.zIndex, 10) || 0) : 0;
+        var txt = (el.innerText || '').trim();
+        var cls = ((el.className || '') + ' ' + (el.id || '')).toLowerCase();
+        var isAdClass = /(ad-overlay|ad_overlay|popup-ad|popunder|banner-ad|floating-ad|promo-banner|vip-banner)/.test(cls);
+        var isAdText = txt.length > 0 && txt.length < 220 && adRx.test(txt);
+        var isFloatingOverlay = (pos === 'fixed' || (pos === 'absolute' && z >= 999)) && (isAdText || isAdClass);
+        if (isFloatingOverlay || isAdClass) {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('visibility', 'hidden', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+        }
+      }
+    } catch(e) {}
+  }
+  cleanAds();
+  setInterval(cleanAds, 1500);
+  try {
+    new MutationObserver(cleanAds).observe(document.documentElement || document.body, { childList: true, subtree: true });
+  } catch(e) {}
+})();
+"""
 
 private const val SMART_SYNC_JS = """
 (function() {
@@ -199,6 +246,26 @@ private class RemoteAwareWebView(context: Context) : WebView(context) {
                 super.dispatchKeyEvent(KeyEvent(now, now + 40L, KeyEvent.ACTION_UP, keyCode, 0))
             }
         }
+    }
+
+    fun triggerSeekTo(positionMs: Long) {
+        val targetSec = (positionMs.coerceAtLeast(0L) / 1000.0)
+        val js = """
+            (function() {
+              try {
+                var target = $targetSec;
+                var videos = Array.from(document.querySelectorAll('video'));
+                var v = videos.find(function(x){ return x.duration > 0; }) || videos[0];
+                if (v) {
+                  var maxT = (v.duration && isFinite(v.duration)) ? v.duration : target;
+                  v.currentTime = Math.max(0, Math.min(target, maxT));
+                  return true;
+                }
+              } catch(e) {}
+              return false;
+            })();
+        """.trimIndent()
+        evaluateJavascript(js, null)
     }
 
     private fun tapCenter() {
@@ -384,6 +451,7 @@ fun IsolatedPlayerWebView(
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    view?.evaluateJavascript(DOM_AD_CLEANER_JS, null)
                     if (latestOnSync != null) {
                         view?.evaluateJavascript(SMART_SYNC_JS, null)
                     }
@@ -416,6 +484,9 @@ fun IsolatedPlayerWebView(
             hudBadge = if (delta >= 0) "+${delta} ث ⏩" else "⏪ ${delta} ث"
             hudPing++
         }
+        controller?.onSeekTo = { positionMs ->
+            webView.triggerSeekTo(positionMs)
+        }
         controller?.onToggleMute = {
             webView.evaluateJavascript(JS_TOGGLE_MUTE) { res ->
                 hudBadge = if (res?.contains("muted") == true && !res.contains("unmuted")) "تم كتم الصوت 🔇" else "تم فتح الصوت 🔊"
@@ -425,6 +496,7 @@ fun IsolatedPlayerWebView(
         onDispose {
             controller?.onToggle = null
             controller?.onSeekBy = null
+            controller?.onSeekTo = null
             controller?.onToggleMute = null
         }
     }
