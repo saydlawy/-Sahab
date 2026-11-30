@@ -22,6 +22,7 @@ class TorrentFeatureController(
     val preferences = TorrentPreferences(context)
     val addonClient = StremioAddonClient(okHttpClient)
     private val torrServerEngine = TorrServerEngine(okHttpClient)
+    private val torrServerDiscovery = TorrServerDiscovery(okHttpClient)
     private val debridEngine = DebridEngine(okHttpClient)
 
     @Volatile private var cachedCatalogRows: List<AddonCatalogRow> = emptyList()
@@ -114,14 +115,14 @@ class TorrentFeatureController(
         }
         val cur = preferences.current
         return when (cur.engineMode) {
-            TorrentEngineMode.TORRSERVER -> torrServerEngine.resolve(candidate, cur)
+            TorrentEngineMode.TORRSERVER -> torrServerEngine.resolve(candidate, ensureWorkingTorrServer(cur))
             TorrentEngineMode.REAL_DEBRID,
             TorrentEngineMode.TORBOX -> debridEngine.resolve(candidate, cur)
             TorrentEngineMode.AUTO -> {
                 if (cur.debridApiKey.isNotBlank()) {
                     debridEngine.resolve(candidate, cur)
                 } else {
-                    torrServerEngine.resolve(candidate, cur)
+                    torrServerEngine.resolve(candidate, ensureWorkingTorrServer(cur))
                 }
             }
         }
@@ -147,5 +148,20 @@ class TorrentFeatureController(
     }
 
     override suspend fun testTorrServerConnection(): Result<String> =
-        torrServerEngine.testConnection(preferences.current)
+        torrServerEngine.testConnection(ensureWorkingTorrServer(preferences.current))
+
+    private suspend fun ensureWorkingTorrServer(cur: TorrentSettings): TorrentSettings {
+        val headers = if (cur.torrServerUser.isNotBlank() || cur.torrServerPass.isNotBlank()) {
+            mapOf("Authorization" to okhttp3.Credentials.basic(cur.torrServerUser, cur.torrServerPass))
+        } else {
+            emptyMap()
+        }
+        val discovered = torrServerDiscovery.findWorkingServer(cur.torrServerUrl, headers) ?: return cur
+        val normalizedCurrent = cur.torrServerUrl.trim().trimEnd('/')
+        if (discovered != normalizedCurrent) {
+            preferences.setTorrServer(discovered, cur.torrServerUser, cur.torrServerPass)
+            return cur.copy(torrServerUrl = discovered)
+        }
+        return cur
+    }
 }

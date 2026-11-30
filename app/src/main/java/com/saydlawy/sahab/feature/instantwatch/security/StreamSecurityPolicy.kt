@@ -25,6 +25,7 @@ data class SecurityCheckResult(
 class StreamSecurityPolicy(
     private val trustedPlayerHosts: Set<String> = DEFAULT_TRUSTED_PLAYER_HOSTS,
     private val blockedAdHosts: Set<String> = DEFAULT_BLOCKED_AD_HOSTS,
+    private val adBlockEngine: AdBlockHostEngine? = null,
 ) {
     private val dynamicTrustedHosts = java.util.concurrent.CopyOnWriteArraySet<String>()
 
@@ -35,7 +36,7 @@ class StreamSecurityPolicy(
             if (trimmed.contains("://")) Uri.parse(trimmed).host else trimmed
         }.getOrNull() ?: trimmed
         val normalized = extracted.lowercase(Locale.US).trimEnd('.')
-        if (normalized.isNotBlank() && !isLocalOrPrivateHost(normalized) && !matchesHostSet(normalized, blockedAdHosts)) {
+        if (normalized.isNotBlank() && !isLocalOrPrivateHost(normalized) && !matchesHostSet(normalized, blockedAdHosts) && adBlockEngine?.isBlocked(normalized) != true) {
             dynamicTrustedHosts.add(normalized)
         }
     }
@@ -82,7 +83,7 @@ class StreamSecurityPolicy(
             )
         }
 
-        if (matchesHostSet(host, blockedAdHosts) || host.contains("flaxfer")) {
+        if (matchesHostSet(host, blockedAdHosts) || adBlockEngine?.isBlocked(host) == true || host.contains("flaxfer")) {
             return SecurityCheckResult(
                 PolicyVerdict.BLOCK_UNTRUSTED_DOMAIN,
                 "Blocked known ad/redirect host: $host",

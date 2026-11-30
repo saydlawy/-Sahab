@@ -77,6 +77,14 @@ class RequestInspector(
         query: String,
         accept: String,
     ): RequestCategory {
+        if (host.startsWith("ads.") ||
+            host.contains(".ads.") ||
+            AD_HOST_KEYWORDS.any { host.contains(it) } ||
+            AD_KEYWORDS.any { path.contains(it) || query.contains(it) }
+        ) {
+            return RequestCategory.AD_OR_TRACKER
+        }
+
         if (VIDEO_EXTENSIONS.any { path.endsWith(it) } ||
             path.contains("/hls/") || path.contains("/dash/") ||
             accept.contains("video/") || accept.contains("mpegurl")
@@ -92,10 +100,6 @@ class RequestInspector(
             return RequestCategory.IMAGE
         }
 
-        if (AD_KEYWORDS.any { path.contains(it) || query.contains(it) || host.startsWith("ads.") || host.contains(".ads.") }) {
-            return RequestCategory.AD_OR_TRACKER
-        }
-
         if (PLAYER_ASSET_EXTENSIONS.any { path.endsWith(it) } || policy.isTrustedPlayerHost(host)) {
             return RequestCategory.PLAYER_ASSET
         }
@@ -108,9 +112,16 @@ class RequestInspector(
         private val SUBTITLE_EXTENSIONS = setOf(".vtt", ".srt", ".ass", ".ssa", ".ttml")
         private val IMAGE_EXTENSIONS = setOf(".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".ico")
         private val PLAYER_ASSET_EXTENSIONS = setOf(".js", ".css", ".wasm", ".woff", ".woff2", ".json")
+        private val AD_HOST_KEYWORDS = setOf(
+            "doubleclick", "googlesyndication", "adservice", "popads", "popcash",
+            "exoclick", "juicyads", "trafficjunky", "propellerads", "monetag",
+            "adsterra", "hilltopads", "clickadu", "galaksion", "adskeeper",
+            "mgid", "taboola", "outbrain", "onclick", "acscdn",
+        )
         private val AD_KEYWORDS = setOf(
             "/popunder", "/popup", "/adserver", "/adclick", "/advert",
-            "/banner_ad", "/vast", "/vpaid", "clickid=", "pop_id=",
+            "/banner_ad", "/ad_banner", "/ads/", "/preroll", "/vast",
+            "/vpaid", "clickid=", "pop_id=", "ad_type=", "zoneid=",
         )
     }
 }

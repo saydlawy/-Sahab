@@ -14,6 +14,7 @@ import com.saydlawy.sahab.feature.instantwatch.domain.StreamResolver
 import com.saydlawy.sahab.feature.instantwatch.domain.SubtitleManager
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchDatabase
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchPreferences
+import com.saydlawy.sahab.feature.instantwatch.security.AdBlockHostEngine
 import com.saydlawy.sahab.feature.instantwatch.security.NavigationGuard
 import com.saydlawy.sahab.feature.instantwatch.security.RequestInspector
 import com.saydlawy.sahab.feature.instantwatch.security.SecurityMonitor
@@ -49,7 +50,8 @@ class PlayerSessionManager(
 ) {
     val preferences = InstantWatchPreferences(context)
     val database = InstantWatchDatabase.getInstance(context)
-    val securityPolicy = StreamSecurityPolicy()
+    val adBlockEngine = AdBlockHostEngine().apply { loadFromContext(context) }
+    val securityPolicy = StreamSecurityPolicy(adBlockEngine = adBlockEngine)
     val webViewSecurityPolicy = WebViewSecurityPolicy()
     val requestInspector = RequestInspector(securityPolicy)
     val securityMonitor = SecurityMonitor()
