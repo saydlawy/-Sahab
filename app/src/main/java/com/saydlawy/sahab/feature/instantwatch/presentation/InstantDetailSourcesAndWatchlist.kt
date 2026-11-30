@@ -57,6 +57,14 @@ internal fun InlineEmbedSourcesSection(
     onRetry: () -> Unit,
     horizontalPad: Dp,
 ) {
+    val sortedResults = remember(results) {
+        results.sortedWith(
+            compareByDescending<EmbedServerProbeResult> { it.qualities.isNotEmpty() }
+                .thenByDescending { it.isProbing },
+        )
+    }
+    val readyCount = remember(results) { results.count { it.qualities.isNotEmpty() } }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -64,11 +72,13 @@ internal fun InlineEmbedSourcesSection(
             .clip(RoundedCornerShape(14.dp))
             .background(Palette.CardSurface)
             .border(1.dp, Palette.CardBorderIdle, RoundedCornerShape(14.dp))
-            .padding(14.dp),
+            .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -77,14 +87,14 @@ internal fun InlineEmbedSourcesSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "⚡ فوري (Embed) • $headerLabel",
+                    text = if (readyCount > 0) "⚡ سيرفرات Embed ($readyCount/${results.size})" else "⚡ سيرفرات Embed (${results.size})",
                     color = Color.White,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 if (isProbing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                         strokeWidth = 2.dp,
                         color = Palette.FocusCyan,
                     )
@@ -92,22 +102,26 @@ internal fun InlineEmbedSourcesSection(
             }
             if (hasConfiguredServers && !isProbing) {
                 var retryFocused by remember { mutableStateOf(false) }
-                Text(
-                    text = "تحديث",
-                    color = Palette.FocusCyan,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
+                        .background(Palette.CardSurfaceElevated)
                         .border(
-                            width = if (retryFocused) 2.dp else 0.dp,
-                            color = if (retryFocused) Palette.FocusCyan else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp),
+                            width = if (retryFocused) 2.dp else 1.dp,
+                            color = if (retryFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                            shape = RoundedCornerShape(50),
                         )
                         .onFocusChanged { retryFocused = it.isFocused }
                         .clickable { onRetry() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "تحديث ↻",
+                        color = Palette.Text,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
 
@@ -116,117 +130,165 @@ internal fun InlineEmbedSourcesSection(
                 text = "لا توجد سيرفرات Embed مفعّلة. أضف سيرفراتك من إعدادات المشاهدة الفورية.",
                 color = Palette.TextDim,
                 fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 14.dp),
             )
             return@Column
         }
 
-        if (results.isEmpty() && isProbing) {
+        if (sortedResults.isEmpty() && isProbing) {
             Text(
-                text = "جاري فحص سيرفرات Embed واصطياد الجودات في الخلفية...",
+                text = "جاري فحص السيرفرات في الخلفية...",
                 color = Palette.TextDim,
                 fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 14.dp),
             )
+            return@Column
         }
 
-        results.forEach { res ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Palette.CardSurfaceElevated)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(sortedResults, key = { it.serverId }) { res ->
+                val hasDirect = res.qualities.isNotEmpty()
+                var cardFocused by remember(res.serverId) { mutableStateOf(false) }
+
+                Column(
+                    modifier = Modifier
+                        .width(210.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Palette.CardSurfaceElevated)
+                        .border(
+                            width = if (cardFocused) 2.dp else 1.dp,
+                            color = when {
+                                cardFocused -> Palette.FocusCyan
+                                hasDirect -> Palette.Royal.copy(alpha = 0.75f)
+                                else -> Palette.CardBorderIdle
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .onFocusChanged { cardFocused = it.isFocused }
+                        .clickable {
+                            val best = res.qualities.firstOrNull()
+                            if (best != null) onSelectQuality(best) else onOpenInWebView(res)
+                        }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(
                             text = res.serverName,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        if (!res.pageTitle.isNullOrBlank()) {
-                            Text(
-                                text = "العنوان من الرابط: ${res.pageTitle}",
-                                color = Palette.FocusCyan,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        if (!res.statusNote.isNullOrBlank()) {
-                            Text(
-                                text = res.statusNote,
-                                color = Palette.TextDim,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (res.isProbing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = Palette.FocusCyan,
-                        )
-                    }
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    res.qualities.forEach { q ->
-                        var focused by remember(q.id) { mutableStateOf(false) }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Palette.Royal)
-                                .border(
-                                    width = if (focused) 2.dp else 0.dp,
-                                    color = if (focused) Palette.FocusCyan else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp),
+                        Spacer(modifier = Modifier.width(6.dp))
+                        when {
+                            hasDirect -> {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Palette.Royal)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "⚡ جاهز",
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            res.isProbing -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Palette.FocusCyan,
                                 )
-                                .onFocusChanged { focused = it.isFocused }
-                                .clickable { onSelectQuality(q) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = "▶ ${q.label} • ExoPlayer",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            }
+                            else -> {
+                                Text(
+                                    text = "WebView",
+                                    color = Palette.TextDim,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
 
-                    var webFocused by remember(res.serverId) { mutableStateOf(false) }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Palette.CardSurface)
-                            .border(
-                                width = if (webFocused) 2.dp else 1.dp,
-                                color = if (webFocused) Palette.FocusCyan else Palette.CardBorderIdle,
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .onFocusChanged { webFocused = it.isFocused }
-                            .clickable { onOpenInWebView(res) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            text = "فتح في WebView",
-                            color = Palette.Text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                    val subtitleText = when {
+                        !res.pageTitle.isNullOrBlank() -> res.pageTitle
+                        !res.statusNote.isNullOrBlank() -> res.statusNote
+                        else -> "اضغط للتشغيل"
+                    }
+                    Text(
+                        text = subtitleText,
+                        color = if (hasDirect) Palette.FocusCyan else Palette.TextDim,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    if (hasDirect) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            res.qualities.take(2).forEach { q ->
+                                var qFocused by remember(q.id) { mutableStateOf(false) }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Palette.Royal)
+                                        .border(
+                                            width = if (qFocused) 1.5.dp else 0.dp,
+                                            color = if (qFocused) Palette.FocusCyan else Color.Transparent,
+                                            shape = RoundedCornerShape(6.dp),
+                                        )
+                                        .onFocusChanged { qFocused = it.isFocused }
+                                        .clickable { onSelectQuality(q) }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = "▶ ${q.label}",
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            var wFocused by remember(res.serverId) { mutableStateOf(false) }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Palette.CardSurface)
+                                    .border(
+                                        width = if (wFocused) 1.5.dp else 1.dp,
+                                        color = if (wFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                                        shape = RoundedCornerShape(6.dp),
+                                    )
+                                    .onFocusChanged { wFocused = it.isFocused }
+                                    .clickable { onOpenInWebView(res) }
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = "Web",
+                                    color = Palette.Text,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
                     }
                 }
             }

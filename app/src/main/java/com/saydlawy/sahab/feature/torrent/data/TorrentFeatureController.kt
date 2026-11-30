@@ -4,6 +4,7 @@ import android.content.Context
 import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
 import com.saydlawy.sahab.feature.torrent.api.TorrentFeatureBridge
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
@@ -33,6 +34,12 @@ class TorrentFeatureController(
     override fun isEnabledAndReady(): Boolean {
         val cur = preferences.current
         return cur.enabled && cur.hasConfiguredAddons
+    }
+
+    override suspend fun searchAddonCatalogs(query: String): List<AddonCatalogItem> {
+        val cur = preferences.current
+        if (!cur.enabled || !cur.hasConfiguredAddons || query.isBlank()) return emptyList()
+        return addonClient.searchCatalogItems(cur.addons, query)
     }
 
     override suspend fun fetchCatalogRows(forceRefresh: Boolean): List<AddonCatalogRow> {

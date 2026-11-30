@@ -29,6 +29,7 @@ import coil3.compose.AsyncImage
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
 import com.saydlawy.sahab.feature.instantwatch.data.TmdbCatalog
+import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import java.util.Locale
 
 @Composable
@@ -39,6 +40,8 @@ fun SearchResultsScreen(
     onBack: () -> Unit,
     people: List<Pair<Int, String>> = emptyList(),
     onSelectPerson: (Int, String) -> Unit = { _, _ -> },
+    addonResults: List<AddonCatalogItem> = emptyList(),
+    onSelectAddonItem: (AddonCatalogItem) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -150,7 +153,73 @@ fun SearchResultsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        if (results.isEmpty() && people.isEmpty()) {
+        if (addonResults.isNotEmpty()) {
+            Text(
+                text = "نتائج من الإضافات (${addonResults.size})",
+                color = Palette.Gold,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(addonResults, key = { "${it.addonId}_${it.type}_${it.id}" }) { item ->
+                    var aFocused by remember { mutableStateOf(false) }
+                    Column(
+                        modifier = Modifier
+                            .width(104.dp)
+                            .scale(if (aFocused) 1.05f else 1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Palette.CardSurfaceElevated)
+                            .border(
+                                width = if (aFocused) 2.dp else 1.dp,
+                                color = if (aFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .onFocusChanged { aFocused = it.isFocused }
+                            .clickable { onSelectAddonItem(item) },
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+                            AsyncImage(
+                                model = item.posterUrl,
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(bottomEnd = 8.dp),
+                                modifier = Modifier.align(Alignment.TopStart),
+                            ) {
+                                Text(
+                                    text = item.addonName,
+                                    color = Palette.Gold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = item.title,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        if (results.isEmpty() && people.isEmpty() && addonResults.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "لا توجد نتائج مطابقة لـ \"$query\"",

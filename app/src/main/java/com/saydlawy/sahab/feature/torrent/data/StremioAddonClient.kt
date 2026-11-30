@@ -344,6 +344,63 @@ class StremioAddonClient(
         }
     }
 
+    suspend fun searchCatalogItems(
+        addons: List<TorrentAddonConfig>,
+        query: String,
+    ): List<AddonCatalogItem> = coroutineScope {
+        val cleanQuery = query.trim()
+        val enabled = addons.filter { it.enabled && it.baseUrl.isNotBlank() }
+        if (cleanQuery.isBlank() || enabled.isEmpty()) return@coroutineScope emptyList()
+        val encodedQuery = runCatching { URLEncoder.encode(cleanQuery, "UTF-8").replace("+", "%20") }
+            .getOrDefault(cleanQuery)
+
+        enabled.map { addon ->
+            async(Dispatchers.IO) {
+                withTimeoutOrNull(6_000L) {
+                    val manifest = manifestCache[addon.baseUrl] ?: run {
+                        val body = executeGet("${addon.baseUrl}/manifest.json") ?: return@withTimeoutOrNull emptyList()
+                        runCatching { json.decodeFromString<StremioManifestDto>(body) }.getOrNull()?.also {
+                            manifestCache[addon.baseUrl] = it
+                        } ?: return@withTimeoutOrNull emptyList()
+                    }
+                    val addonLabel = addon.name.ifBlank { manifest.name.orEmpty().ifBlank { "إضافة" } }
+                    val searchable = manifest.catalogs.filter { cat ->
+                        !cat.id.isNullOrBlank() && cat.extra.any { it.name.equals("search", ignoreCase = true) }
+                    }.take(3)
+
+                    val found = mutableListOf<AddonCatalogItem>()
+                    for (cat in searchable) {
+                        val catType = cat.type?.trim()?.lowercase().orEmpty().ifBlank { "movie" }
+                        val catId = cat.id.orEmpty().trim()
+                        val encId = runCatching { URLEncoder.encode(catId, "UTF-8").replace("+", "%20") }.getOrDefault(catId)
+                        val body = executeGet("${addon.baseUrl}/catalog/$catType/$encId/search=$encodedQuery.json") ?: continue
+                        val resp = runCatching { json.decodeFromString<StremioCatalogResponse>(body) }.getOrNull() ?: continue
+                        resp.metas.take(15).forEach { meta ->
+                            val metaId = meta.id?.trim().orEmpty()
+                            val title = meta.name?.trim().orEmpty()
+                            val poster = meta.poster?.trim()?.takeIf { it.startsWith("http") } ?: return@forEach
+                            if (metaId.isBlank() || title.isBlank()) return@forEach
+                            val year = meta.releaseInfo?.trim()?.take(4)?.takeIf { it.all(Char::isDigit) }
+                            found.add(
+                                AddonCatalogItem(
+                                    id = metaId,
+                                    type = meta.type?.trim()?.lowercase().orEmpty().ifBlank { catType },
+                                    title = title,
+                                    posterUrl = poster,
+                                    releaseYear = year,
+                                    rating = meta.imdbRating?.toDoubleOrNull(),
+                                    addonName = addonLabel,
+                                    addonId = addon.id,
+                                ),
+                            )
+                        }
+                    }
+                    found
+                }.orEmpty()
+            }
+        }.awaitAll().flatten().distinctBy { "${it.addonId}:${it.type}:${it.id}" }
+    }
+
     suspend fun fetchCatalogRows(
         addons: List<TorrentAddonConfig>,
         maxRowsPerAddon: Int = 80,

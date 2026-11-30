@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -311,6 +314,13 @@ internal fun RecentWatchCard(
     }
 }
 
+internal sealed class InstantHomeTab(val key: String, val label: String) {
+    data object Movies : InstantHomeTab("movies", "أفلام")
+    data object Series : InstantHomeTab("series", "مسلسلات")
+    data object Plays : InstantHomeTab("plays", "مسرحيات")
+    data class Addon(val addonName: String) : InstantHomeTab("addon_$addonName", addonName)
+}
+
 internal enum class InstantQuickFilter(
     val label: String,
     val movieGenreId: Int? = null,
@@ -336,13 +346,15 @@ internal fun InstantWatchTopBar(
     onBack: () -> Unit,
     isLoading: Boolean,
     statusMessage: String?,
-    selectedFilter: InstantQuickFilter,
-    onFilterSelected: (InstantQuickFilter) -> Unit,
-    focusedItem: InstantMediaItem?,
+    tabs: List<InstantHomeTab>,
+    selectedTab: InstantHomeTab,
+    onTabSelected: (InstantHomeTab) -> Unit,
     isLandscape: Boolean,
     isTv: Boolean,
     horizontalPad: Dp,
 ) {
+    var searchExpanded by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -356,134 +368,180 @@ internal fun InstantWatchTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPad, vertical = if (isTv || isLandscape) 8.dp else 10.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isTv || isLandscape) 8.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val rowHeight = if (isTv || isLandscape) 40.dp else 42.dp
+            val pillHPad = if (isTv || isLandscape) 14.dp else 16.dp
+            val pillVPad = if (isTv || isLandscape) 7.dp else 8.dp
+            val pillFont = if (isTv || isLandscape) 12.sp else 13.sp
 
-        val searchBarHeight = if (isTv || isLandscape) 42.dp else 44.dp
-        Row(
-            modifier = Modifier.fillMaxWidth().height(searchBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            var searchFieldFocused by remember { mutableStateOf(false) }
-            androidx.compose.foundation.text.BasicTextField(
-                value = inputText,
-                onValueChange = onInputChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .onFocusChanged { searchFieldFocused = it.isFocused }
-                    .tvFieldEscape(),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
-                    color = Palette.Text,
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.FocusCyan),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Search,
-                ),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
-                decorationBox = { innerTextField ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(
-                                Palette.CardSurface.copy(alpha = if (searchFieldFocused) 0.80f else 0.65f),
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (searchFieldFocused) Palette.FocusCyan else Palette.GlassBorder,
-                                shape = CircleShape,
-                            )
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                var searchBtnFocused by remember { mutableStateOf(false) }
+                Surface(
+                    onClick = { searchExpanded = !searchExpanded },
+                    shape = CircleShape,
+                    color = if (searchExpanded || searchBtnFocused) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.80f),
+                    border = BorderStroke(
+                        width = if (searchBtnFocused) 2.dp else 1.dp,
+                        color = if (searchExpanded || searchBtnFocused) Palette.FocusCyan else Palette.GlassBorder,
+                    ),
+                    modifier = Modifier
+                        .size(rowHeight)
+                        .onFocusChanged { searchBtnFocused = it.isFocused },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = "بحث",
+                            tint = if (searchExpanded || searchBtnFocused) Palette.CinematicBg else Palette.Text,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items(tabs, key = { it.key }) { tab ->
+                        val selected = selectedTab.key == tab.key
+                        var tabFocused by remember { mutableStateOf(false) }
+                        val isAddon = tab is InstantHomeTab.Addon
+                        Surface(
+                            onClick = { onTabSelected(tab) },
+                            shape = CircleShape,
+                            color = when {
+                                selected -> if (isAddon) Palette.Gold else Palette.FocusCyan
+                                tabFocused -> Palette.Royal.copy(alpha = 0.75f)
+                                else -> Palette.CardSurface.copy(alpha = 0.72f)
+                            },
+                            border = BorderStroke(
+                                width = if (tabFocused || selected) 1.5.dp else 1.dp,
+                                color = when {
+                                    selected -> if (isAddon) Palette.Gold else Palette.FocusCyan
+                                    tabFocused -> Palette.FocusCyan
+                                    else -> Palette.GlassBorder
+                                },
+                            ),
+                            modifier = Modifier.onFocusChanged { state ->
+                                tabFocused = state.isFocused
+                                if (state.isFocused && selectedTab.key != tab.key) {
+                                    onTabSelected(tab)
+                                }
+                            },
                         ) {
-                            if (inputText.isEmpty()) {
-                                Text(
-                                    text = "اسم فيلم/مسلسل، رابط TMDB أو IMDb، أو رقم...",
-                                    color = Palette.TextMuted,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            innerTextField()
-                        }
-                        if (inputText.isNotEmpty()) {
                             Text(
-                                text = "✕",
-                                color = Palette.TextDim,
-                                fontSize = 13.sp,
-                                modifier = Modifier
-                                    .clickable { onInputChange("") }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                text = tab.label,
+                                fontSize = pillFont,
+                                fontWeight = if (selected || tabFocused) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.90f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),
                             )
                         }
                     }
-                },
-            )
-            OutlinedButton(
-                onClick = onPasteAndSearch,
-                modifier = Modifier.fillMaxHeight(),
-                shape = CircleShape,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.GlassBorder),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-            ) {
-                Text("لصق", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            }
-            Button(
-                onClick = onSearch,
-                enabled = !isLoading,
-                modifier = Modifier.fillMaxHeight(),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Text("بحث", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
-        }
 
-        if (!statusMessage.isNullOrBlank()) {
-            Text(text = statusMessage, color = Palette.Danger, style = MaterialTheme.typography.bodySmall)
-        }
-
-        val pillHPad = if (isTv || isLandscape) 12.dp else 16.dp
-        val pillVPad = if (isTv || isLandscape) 6.dp else 8.dp
-        val pillFont = if (isTv || isLandscape) 12.sp else 13.sp
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(InstantQuickFilter.entries) { filter ->
-                val selected = selectedFilter == filter
-                Surface(
-                    onClick = { onFilterSelected(filter) },
-                    shape = CircleShape,
-                    color = if (selected) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.72f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (selected) Palette.FocusCyan else Palette.GlassBorder,
-                    ),
+            if (searchExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(if (isTv || isLandscape) 42.dp else 44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = filter.label,
-                        fontSize = pillFont,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.88f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),
+                    var searchFieldFocused by remember { mutableStateOf(false) }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = inputText,
+                        onValueChange = onInputChange,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .onFocusChanged { searchFieldFocused = it.isFocused }
+                            .tvFieldEscape(),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.sp,
+                            color = Palette.Text,
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.FocusCyan),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }),
+                        decorationBox = { innerTextField ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .background(Palette.CardSurface.copy(alpha = if (searchFieldFocused) 0.85f else 0.70f))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (searchFieldFocused) Palette.FocusCyan else Palette.GlassBorder,
+                                        shape = CircleShape,
+                                    )
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                    if (inputText.isEmpty()) {
+                                        Text(
+                                            text = "ابحث في IMDb والإضافات (اسم، رابط، أو رقم)...",
+                                            color = Palette.TextMuted,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                                if (inputText.isNotEmpty()) {
+                                    Text(
+                                        text = "✕",
+                                        color = Palette.TextDim,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier
+                                            .clickable { onInputChange("") }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        },
                     )
+                    OutlinedButton(
+                        onClick = onPasteAndSearch,
+                        modifier = Modifier.fillMaxHeight(),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, Palette.GlassBorder),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    ) {
+                        Text("لصق", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onSearch,
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxHeight(),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        } else {
+                            Text("بحث", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
-        }
+
+            if (!statusMessage.isNullOrBlank()) {
+                Text(text = statusMessage, color = Palette.Danger, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

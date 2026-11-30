@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 
 private sealed class InstantWatchRoute {
     data object Home : InstantWatchRoute()
-    data class SearchResults(val query: String, val items: List<InstantMediaItem>, val people: List<Pair<Int, String>> = emptyList()) : InstantWatchRoute()
+    data class SearchResults(val query: String, val items: List<InstantMediaItem>, val people: List<Pair<Int, String>> = emptyList(), val addonResults: List<AddonCatalogItem> = emptyList()) : InstantWatchRoute()
     data class Details(val item: InstantMediaItem) : InstantWatchRoute()
     data class Browse(val target: InstantBrowseTarget) : InstantWatchRoute()
 }
@@ -103,10 +103,19 @@ fun InstantWatchScreen(
     var discoverFeed by remember { mutableStateOf(InstantDiscoverFeed()) }
     var addonCatalogRows by remember { mutableStateOf<List<AddonCatalogRow>>(emptyList()) }
     var isFeedLoading by remember { mutableStateOf(false) }
-    var selectedFilter by remember { mutableStateOf(InstantQuickFilter.ALL) }
-    var genreMovies by remember { mutableStateOf<List<InstantMediaItem>>(emptyList()) }
-    var genreTv by remember { mutableStateOf<List<InstantMediaItem>>(emptyList()) }
-    var isGenreLoading by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf<InstantHomeTab>(InstantHomeTab.Movies) }
+    val homeTabs = remember(addonCatalogRows) {
+        buildList {
+            add(InstantHomeTab.Movies)
+            add(InstantHomeTab.Series)
+            add(InstantHomeTab.Plays)
+            addonCatalogRows.map { it.addonName }.distinct().forEach { name ->
+                add(InstantHomeTab.Addon(name))
+            }
+        }
+    }
+    var playsItems by remember { mutableStateOf<List<InstantMediaItem>>(emptyList()) }
+    var isPlaysLoading by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<InstantMediaItem?>(null) }
 
     BackHandler(enabled = activeSession == null && backStack.size > 1) {
@@ -132,19 +141,16 @@ fun InstantWatchScreen(
         }
     }
 
-    LaunchedEffect(selectedFilter) {
-        val mGenre = selectedFilter.movieGenreId
-        val tGenre = selectedFilter.tvGenreId
-        if (mGenre != null || tGenre != null) {
-            isGenreLoading = true
-            val mDef = mGenre?.let { async { sessionManager.tmdbRepository.discoverByGenre(it, InstantMediaType.MOVIE) } }
-            val tDef = tGenre?.let { async { sessionManager.tmdbRepository.discoverByGenre(it, InstantMediaType.TV) } }
-            genreMovies = mDef?.await().orEmpty()
-            genreTv = tDef?.await().orEmpty()
-            isGenreLoading = false
-        } else {
-            genreMovies = emptyList()
-            genreTv = emptyList()
+    LaunchedEffect(selectedTab) {
+        if (selectedTab is InstantHomeTab.Plays && playsItems.isEmpty()) {
+            isPlaysLoading = true
+            val res = sessionManager.inputResolver.resolve("مسرحية")
+            playsItems = when (res) {
+                is InputResolutionResult.MultipleMatches -> res.items
+                is InputResolutionResult.SingleMatch -> listOf(res.item)
+                else -> emptyList()
+            }
+            isPlaysLoading = false
         }
     }
 
@@ -321,20 +327,22 @@ fun InstantWatchScreen(
             isLoading = true
             statusMessage = null
             val peopleDef = async { sessionManager.tmdbRepository.searchPeople(q) }
+            val addonDef = async { sessionManager.torrentBridge.searchAddonCatalogs(q) }
             val res = sessionManager.inputResolver.resolve(q)
             val people = peopleDef.await()
+            val addonItems = addonDef.await()
             when (res) {
                 is InputResolutionResult.SingleMatch -> {
-                    if (people.isNotEmpty()) {
-                        navigateTo(InstantWatchRoute.SearchResults(q, listOf(res.item), people))
+                    if (people.isNotEmpty() || addonItems.isNotEmpty()) {
+                        navigateTo(InstantWatchRoute.SearchResults(q, listOf(res.item), people, addonItems))
                     } else {
                         handleMediaSelected(res.item)
                     }
                 }
-                is InputResolutionResult.MultipleMatches -> navigateTo(InstantWatchRoute.SearchResults(q, res.items, people))
+                is InputResolutionResult.MultipleMatches -> navigateTo(InstantWatchRoute.SearchResults(q, res.items, people, addonItems))
                 InputResolutionResult.NoResults -> {
-                    if (people.isNotEmpty()) {
-                        navigateTo(InstantWatchRoute.SearchResults(q, emptyList(), people))
+                    if (people.isNotEmpty() || addonItems.isNotEmpty()) {
+                        navigateTo(InstantWatchRoute.SearchResults(q, emptyList(), people, addonItems))
                     } else {
                         statusMessage = "لم يتم العثور على نتائج مطابقة."
                     }
@@ -388,6 +396,8 @@ fun InstantWatchScreen(
                 onSelectPerson = { pid, pname ->
                     navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(pid, pname)))
                 },
+                addonResults = r.addonResults,
+                onSelectAddonItem = { handleAddonItemSelected(it) },
                 onBack = { navigateBack() },
                 modifier = modifier,
             )
@@ -689,15 +699,15 @@ fun InstantWatchScreen(
                     onBack = onBack,
                     isLoading = isLoading,
                     statusMessage = statusMessage,
-                    selectedFilter = selectedFilter,
-                    onFilterSelected = { selectedFilter = it },
-                    focusedItem = focusedItem,
+                    tabs = homeTabs,
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
                     isLandscape = isLandscape,
                     isTv = isTv,
                     horizontalPad = horizontalPad,
                 )
             }
-            if (isFeedLoading || isGenreLoading) {
+            if (isFeedLoading || isPlaysLoading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Palette.FocusCyan)
@@ -705,98 +715,84 @@ fun InstantWatchScreen(
                 }
             }
 
-            if (selectedFilter == InstantQuickFilter.ALL && recentHistory.isNotEmpty()) {
-                item {
-                    SectionHeader(title = "آخر المشاهدات", horizontalPad = horizontalPad)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = horizontalPad),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(recentHistory, key = { it.contentKey }) { entry ->
-                            RecentWatchCard(
-                                entry = entry,
-                                onClick = {
-                                    val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
-                            val item = InstantMediaItem(
-                                tmdbId = entry.tmdbId,
-                                mediaType = type,
-                                title = entry.title,
-                                originalTitle = entry.originalTitle ?: entry.title,
-                                releaseYear = entry.releaseYear,
-                                posterUrl = entry.posterUrl,
-                                imdbId = entry.imdbId,
-                            )
-                            handleMediaSelected(item)
-                                },
+            when (val tab = selectedTab) {
+                InstantHomeTab.Movies -> {
+                    if (recentHistory.isNotEmpty()) {
+                        item {
+                            SectionHeader(title = "آخر المشاهدات", horizontalPad = horizontalPad)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = horizontalPad),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(recentHistory, key = { it.contentKey }) { entry ->
+                                    RecentWatchCard(
+                                        entry = entry,
+                                        onClick = {
+                                            val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
+                                            val item = InstantMediaItem(
+                                                tmdbId = entry.tmdbId,
+                                                mediaType = type,
+                                                title = entry.title,
+                                                originalTitle = entry.originalTitle ?: entry.title,
+                                                releaseYear = entry.releaseYear,
+                                                posterUrl = entry.posterUrl,
+                                                imdbId = entry.imdbId,
+                                            )
+                                            handleMediaSelected(item)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (discoverFeed.latestMovies.isNotEmpty()) {
+                        item {
+                            BackdropMediaCarouselSection(
+                                title = "أحدث الأفلام",
+                                subtitle = "أحدث الإصدارات المعروضة حالياً",
+                                items = discoverFeed.latestMovies,
+                                horizontalPad = horizontalPad,
+                                isTv = isTv,
+                                onSelect = ::handleMediaSelected,
+                                onFocusItem = { focusedItem = it },
                             )
                         }
                     }
-                }
-            }
-
-            if (selectedFilter.movieGenreId != null || selectedFilter.tvGenreId != null) {
-                if (genreMovies.isNotEmpty()) {
+                    if (discoverFeed.trendingAll.isNotEmpty()) {
+                        item {
+                            TopTenDetailedCarouselSection(
+                                title = "أفضل 10 أعمال هذا الأسبوع",
+                                subtitle = "الأكثر بحثاً ومشاهدة عالمياً",
+                                items = discoverFeed.trendingAll,
+                                horizontalPad = horizontalPad,
+                                isTv = isTv,
+                                onSelect = ::handleMediaSelected,
+                                onFocusItem = { focusedItem = it },
+                            )
+                        }
+                    }
+                    if (discoverFeed.topRatedMovies.isNotEmpty()) {
+                        item {
+                            MediaCarouselSection(
+                                "روائع السينما",
+                                discoverFeed.topRatedMovies,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "الأعلى تقييماً في تاريخ TMDB",
+                            )
+                        }
+                    }
                     item {
-                        MediaCarouselSection(
-                            title = "أفلام ${selectedFilter.label}",
-                            items = genreMovies,
+                        CollectionsCarouselSection(
+                            collections = TmdbCatalog.featuredCollections,
                             horizontalPad = horizontalPad,
-                            cardWidth = cardWidth,
-                            cardImageHeight = cardImageHeight,
-                            onSelect = ::handleMediaSelected,
-                            onFocusItem = { focusedItem = it },
+                            onSelect = { col -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Collection(col))) },
                         )
                     }
-                }
-                if (genreTv.isNotEmpty()) {
-                    item {
-                        MediaCarouselSection(
-                            title = "مسلسلات ${selectedFilter.label}",
-                            items = genreTv,
-                            horizontalPad = horizontalPad,
-                            cardWidth = cardWidth,
-                            cardImageHeight = cardImageHeight,
-                            onSelect = ::handleMediaSelected,
-                            onFocusItem = { focusedItem = it },
-                        )
-                    }
-                }
-            } else {
-                val showMovies = selectedFilter == InstantQuickFilter.ALL || selectedFilter == InstantQuickFilter.MOVIES
-                val showTv = selectedFilter == InstantQuickFilter.ALL || selectedFilter == InstantQuickFilter.TV
-                val showTrending = selectedFilter == InstantQuickFilter.ALL
-                val showTopRated = selectedFilter == InstantQuickFilter.ALL ||
-                    selectedFilter == InstantQuickFilter.MOVIES ||
-                    selectedFilter == InstantQuickFilter.TOP_RATED
-
-                if (showMovies && discoverFeed.latestMovies.isNotEmpty()) {
-                    item {
-                        BackdropMediaCarouselSection(
-                            title = "أحدث الأفلام",
-                            subtitle = "أحدث الإصدارات المعروضة حالياً",
-                            items = discoverFeed.latestMovies,
-                            horizontalPad = horizontalPad,
-                            isTv = isTv,
-                            onSelect = ::handleMediaSelected,
-                            onFocusItem = { focusedItem = it },
-                        )
-                    }
-                }
-                if (showTrending && discoverFeed.trendingAll.isNotEmpty()) {
-                    item {
-                        TopTenDetailedCarouselSection(
-                            title = "أفضل 10 أعمال هذا الأسبوع",
-                            subtitle = "الأكثر بحثاً ومشاهدة عالمياً",
-                            items = discoverFeed.trendingAll,
-                            horizontalPad = horizontalPad,
-                            isTv = isTv,
-                            onSelect = ::handleMediaSelected,
-                            onFocusItem = { focusedItem = it },
-                        )
-                    }
-                }
-                if (selectedFilter == InstantQuickFilter.ALL) {
                     item {
                         CustomWatchlistsCarouselSection(
                             watchlists = customWatchlists,
@@ -812,51 +808,133 @@ fun InstantWatchScreen(
                             onDeleteWatchlist = { id -> sessionManager.preferences.deleteCustomWatchlist(id) },
                         )
                     }
-                }
-                if (selectedFilter == InstantQuickFilter.ALL || selectedFilter == InstantQuickFilter.MOVIES) {
-                    item {
-                        CollectionsCarouselSection(
-                            collections = TmdbCatalog.featuredCollections,
-                            horizontalPad = horizontalPad,
-                            onSelect = { col -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Collection(col)))},
-                        )
-                    }
-                }
-                if (selectedFilter == InstantQuickFilter.ALL) {
                     item {
                         RegionsCarouselSection(
                             regions = TmdbCatalog.featuredRegions,
                             horizontalPad = horizontalPad,
-                            onSelect = { reg -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Region(reg)))},
+                            onSelect = { reg -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Region(reg))) },
                         )
                     }
                     item {
                         GenresCarouselSection(
                             genres = TmdbCatalog.featuredGenres,
                             horizontalPad = horizontalPad,
-                            onSelect = { gen -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(gen)))},
+                            onSelect = { gen -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(gen))) },
                         )
                     }
                 }
-                if (showTv && discoverFeed.latestTv.isNotEmpty()) {
-                    item {
-                        MediaCarouselSection("أحدث المسلسلات", discoverFeed.latestTv, horizontalPad, cardWidth, cardImageHeight, ::handleMediaSelected, { focusedItem = it }, subtitle = "حلقات ومواسم تُعرض هذا الأسبوع")
-                    }
-                }
-                if (showTopRated && discoverFeed.topRatedMovies.isNotEmpty()) {
-                    item {
-                        MediaCarouselSection("روائع السينما", discoverFeed.topRatedMovies, horizontalPad, cardWidth, cardImageHeight, ::handleMediaSelected, { focusedItem = it }, subtitle = "الأعلى تقييماً في تاريخ TMDB")
-                    }
-                }
-                if (addonCatalogRows.isNotEmpty()) {
-                    val filteredAddonRows = addonCatalogRows.filter { row ->
-                        when (selectedFilter) {
-                            InstantQuickFilter.MOVIES -> row.type == "movie"
-                            InstantQuickFilter.TV -> row.type == "series" || row.type == "tv" || row.type == "anime"
-                            else -> true
+
+                InstantHomeTab.Series -> {
+                    if (discoverFeed.latestTv.isNotEmpty()) {
+                        item {
+                            MediaCarouselSection(
+                                "أحدث المسلسلات",
+                                discoverFeed.latestTv,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "حلقات ومواسم تُعرض هذا الأسبوع",
+                            )
                         }
                     }
-                    filteredAddonRows.forEach { row ->
+                    val trendingTv = remember(discoverFeed.trendingAll) {
+                        discoverFeed.trendingAll.filter { it.mediaType == InstantMediaType.TV }
+                    }
+                    if (trendingTv.isNotEmpty()) {
+                        item {
+                            TopTenDetailedCarouselSection(
+                                title = "مسلسلات رائجة هذا الأسبوع",
+                                subtitle = "الأكثر مشاهدة عالمياً",
+                                items = trendingTv,
+                                horizontalPad = horizontalPad,
+                                isTv = isTv,
+                                onSelect = ::handleMediaSelected,
+                                onFocusItem = { focusedItem = it },
+                            )
+                        }
+                    }
+                    item {
+                        RegionsCarouselSection(
+                            regions = TmdbCatalog.featuredRegions,
+                            horizontalPad = horizontalPad,
+                            onSelect = { reg -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Region(reg))) },
+                        )
+                    }
+                    item {
+                        GenresCarouselSection(
+                            genres = TmdbCatalog.featuredGenres,
+                            horizontalPad = horizontalPad,
+                            onSelect = { gen -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(gen))) },
+                        )
+                    }
+                }
+
+                InstantHomeTab.Plays -> {
+                    val playAddonRows = addonCatalogRows.filter { row ->
+                        val titleL = row.title.lowercase()
+                        titleL.contains("مسرح") || titleL.contains("play") || titleL.contains("theater") || titleL.contains("theatre")
+                    }
+                    playAddonRows.forEach { row ->
+                        item(key = "play_addon_${row.id}") {
+                            val byKey = remember(row.items) {
+                                row.items.mapIndexed { idx, addonItem ->
+                                    val preview = InstantMediaItem(
+                                        tmdbId = -(idx + 1),
+                                        mediaType = if (addonItem.type == "movie") InstantMediaType.MOVIE else InstantMediaType.TV,
+                                        title = addonItem.title,
+                                        originalTitle = addonItem.title,
+                                        releaseYear = addonItem.releaseYear?.toIntOrNull(),
+                                        posterUrl = addonItem.posterUrl,
+                                        imdbId = addonItem.id.takeIf { it.startsWith("tt") },
+                                        rating = addonItem.rating,
+                                    )
+                                    preview to addonItem
+                                }
+                            }
+                            val previewItems = remember(byKey) { byKey.map { it.first } }
+                            val lookup = remember(byKey) { byKey.associate { it.first.contentKey to it.second } }
+                            MediaCarouselSection(
+                                title = row.title,
+                                items = previewItems,
+                                horizontalPad = horizontalPad,
+                                cardWidth = cardWidth,
+                                cardImageHeight = cardImageHeight,
+                                onSelect = { clicked -> lookup[clicked.contentKey]?.let { handleAddonItemSelected(it) } },
+                                onFocusItem = { focusedItem = it },
+                                subtitle = "كتالوج إضافة ${row.addonName}",
+                            )
+                        }
+                    }
+                    if (playsItems.isNotEmpty()) {
+                        item {
+                            MediaCarouselSection(
+                                title = "مسرحيات",
+                                items = playsItems,
+                                horizontalPad = horizontalPad,
+                                cardWidth = cardWidth,
+                                cardImageHeight = cardImageHeight,
+                                onSelect = ::handleMediaSelected,
+                                onFocusItem = { focusedItem = it },
+                                subtitle = "مسرحيات عربية وعالمية من TMDB",
+                            )
+                        }
+                    } else if (!isPlaysLoading && playAddonRows.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("لا توجد مسرحيات متاحة حالياً.", color = Palette.TextDim)
+                            }
+                        }
+                    }
+                }
+
+                is InstantHomeTab.Addon -> {
+                    val rowsForAddon = addonCatalogRows.filter { it.addonName == tab.addonName }
+                    rowsForAddon.forEach { row ->
                         item(key = "addon_row_${row.id}") {
                             val byKey = remember(row.items) {
                                 row.items.mapIndexed { idx, addonItem ->

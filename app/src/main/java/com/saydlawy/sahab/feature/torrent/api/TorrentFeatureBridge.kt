@@ -1,6 +1,7 @@
 package com.saydlawy.sahab.feature.torrent.api
 
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
 import com.saydlawy.sahab.feature.torrent.domain.TorrentSettings
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
@@ -47,6 +48,8 @@ interface TorrentFeatureBridge {
 
     suspend fun fetchCatalogRows(forceRefresh: Boolean = false): List<AddonCatalogRow>
 
+    suspend fun searchAddonCatalogs(query: String): List<AddonCatalogItem>
+
     suspend fun fetchDirectAddonStreams(addonId: String, type: String, itemId: String): List<TorrentStreamCandidate>
 
     suspend fun fetchAddonMeta(addonId: String, type: String, itemId: String): AddonMetaDetail?
@@ -74,6 +77,8 @@ object NoOpTorrentFeatureBridge : TorrentFeatureBridge {
     override suspend fun onPlaybackStopped(torrServerHash: String?) = Unit
 
     override suspend fun fetchCatalogRows(forceRefresh: Boolean): List<AddonCatalogRow> = emptyList()
+
+    override suspend fun searchAddonCatalogs(query: String): List<AddonCatalogItem> = emptyList()
 
     override suspend fun fetchDirectAddonStreams(addonId: String, type: String, itemId: String): List<TorrentStreamCandidate> = emptyList()
 

@@ -319,18 +319,6 @@ internal fun InstantMediaDetailScreen(
 
         // 2b. Unified Sources: Instant Embed (background sniffed) + Stremio / Torrent
         if (showInlineTorrentSources) {
-            item(key = "inline_embed_sources") {
-                InlineEmbedSourcesSection(
-                    headerLabel = torrentHeaderLabel,
-                    results = embedProbeResults,
-                    isProbing = isEmbedProbing,
-                    hasConfiguredServers = hasConfiguredEmbedServers,
-                    onSelectQuality = onSelectEmbedQuality,
-                    onOpenInWebView = onOpenEmbedWebView,
-                    onRetry = onRetryEmbedSources,
-                    horizontalPad = horizontalPad,
-                )
-            }
             item(key = "inline_torrent_sources") {
                 InlineTorrentSourcesSection(
                     headerLabel = torrentHeaderLabel,
@@ -340,6 +328,18 @@ internal fun InstantMediaDetailScreen(
                     errorMessage = torrentError,
                     onSelect = onSelectTorrentStream,
                     onRetry = onRetryTorrentSources,
+                    horizontalPad = horizontalPad,
+                )
+            }
+            item(key = "inline_embed_sources") {
+                InlineEmbedSourcesSection(
+                    headerLabel = torrentHeaderLabel,
+                    results = embedProbeResults,
+                    isProbing = isEmbedProbing,
+                    hasConfiguredServers = hasConfiguredEmbedServers,
+                    onSelectQuality = onSelectEmbedQuality,
+                    onOpenInWebView = onOpenEmbedWebView,
+                    onRetry = onRetryEmbedSources,
                     horizontalPad = horizontalPad,
                 )
             }
