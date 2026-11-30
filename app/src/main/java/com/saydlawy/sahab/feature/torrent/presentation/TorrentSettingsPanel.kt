@@ -19,6 +19,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +68,7 @@ fun TorrentSettingsPanel(
     var editAddonName by remember { mutableStateOf("") }
     var editAddonUrl by remember { mutableStateOf("") }
     var expandedCatalogsAddonId by remember { mutableStateOf<String?>(null) }
+    var expandedActionsAddonId by remember { mutableStateOf<String?>(null) }
     var busyAddonId by remember { mutableStateOf<String?>(null) }
     var isTestingServer by remember { mutableStateOf(false) }
     var isAddingAddon by remember { mutableStateOf(false) }
@@ -339,51 +345,73 @@ fun TorrentSettingsPanel(
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = addon.name,
-                                                color = if (addon.enabled) Color.White else Palette.TextDim,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (badges.isNotBlank()) {
+                                        val isGearOpen = expandedActionsAddonId == addon.id
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
                                                 Text(
-                                                    text = badges,
-                                                    color = Palette.FocusCyan,
-                                                    fontSize = 11.sp,
+                                                    text = addon.name,
+                                                    color = if (addon.enabled) Color.White else Palette.TextDim,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
+                                                if (badges.isNotBlank()) {
+                                                    Text(
+                                                        text = badges,
+                                                        color = Palette.FocusCyan,
+                                                        fontSize = 11.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
                                             }
-                                            if (addon.description.isNotBlank()) {
-                                                Text(
-                                                    text = addon.description,
-                                                    color = Palette.TextDim,
-                                                    fontSize = 11.sp,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
+                                            Switch(
+                                                checked = addon.enabled,
+                                                onCheckedChange = { controller.preferences.toggleAddon(addon.id, it) },
+                                            )
+                                            IconButton(
+                                                onClick = { expandedActionsAddonId = if (isGearOpen) null else addon.id },
+                                                modifier = Modifier.size(36.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Settings,
+                                                    contentDescription = "إعدادات الإضافة",
+                                                    tint = if (isGearOpen) Color.White else Palette.TextDim,
+                                                    modifier = Modifier.size(20.dp),
                                                 )
                                             }
-                                            Text(
-                                                text = addon.manifestUrl,
-                                                color = Palette.TextDim.copy(alpha = 0.75f),
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
                                         }
 
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            SettingsActionChip(
-                                                label = if (addon.enabled) "مفعّل ✓" else "معطّل",
-                                                selected = addon.enabled,
-                                                onClick = { controller.preferences.toggleAddon(addon.id, !addon.enabled) },
-                                            )
+                                        AnimatedVisibility(visible = isGearOpen) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                if (addon.description.isNotBlank()) {
+                                                    Text(
+                                                        text = addon.description,
+                                                        color = Palette.TextDim,
+                                                        fontSize = 11.sp,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                Text(
+                                                    text = addon.manifestUrl,
+                                                    color = Palette.TextDim.copy(alpha = 0.75f),
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
                                             SettingsActionChip(
                                                 label = if (isEditing) "إغلاق التعديل" else "تعديل",
                                                 selected = isEditing,
@@ -461,9 +489,12 @@ fun TorrentSettingsPanel(
                                                 onClick = {
                                                     if (editingAddonId == addon.id) editingAddonId = null
                                                     if (expandedCatalogsAddonId == addon.id) expandedCatalogsAddonId = null
+                                                    if (expandedActionsAddonId == addon.id) expandedActionsAddonId = null
                                                     controller.preferences.removeAddon(addon.id)
                                                 },
                                             )
+                                                }
+                                            }
                                         }
 
                                         if (isEditing) {

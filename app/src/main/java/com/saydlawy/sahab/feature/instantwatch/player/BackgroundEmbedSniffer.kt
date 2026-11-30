@@ -324,10 +324,17 @@ class BackgroundEmbedSniffer(
     }
 
     private fun isMediaStreamCandidate(url: String): Boolean {
-        val clean = url.lowercase().substringBefore('?').substringBefore('#')
+        val lower = url.lowercase()
+        val clean = lower.substringBefore('?').substringBefore('#')
         if (clean.endsWith(".ts") || clean.endsWith(".m4s") || clean.endsWith(".vtt") || clean.endsWith(".srt")) {
             return false
         }
+        val adKeywords = listOf(
+            "doubleclick", "googlesyndication", "adservice", "adsystem",
+            "preroll", "vast", "vpaid", "popads", "exoclick", "trafficjunky",
+            "/ads/", "/ad/", "advert", "banner", "bonus", "promo", "commercial", "sponsor",
+        )
+        if (adKeywords.any { it in lower }) return false
         return clean.endsWith(".m3u8") ||
             clean.endsWith(".mp4") ||
             clean.endsWith(".mkv") ||
