@@ -26,6 +26,19 @@ class StreamSecurityPolicy(
     private val trustedPlayerHosts: Set<String> = DEFAULT_TRUSTED_PLAYER_HOSTS,
     private val blockedAdHosts: Set<String> = DEFAULT_BLOCKED_AD_HOSTS,
 ) {
+    private val dynamicTrustedHosts = java.util.concurrent.CopyOnWriteArraySet<String>()
+
+    fun allowHost(urlOrHost: String) {
+        val trimmed = urlOrHost.trim()
+        if (trimmed.isEmpty()) return
+        val extracted = runCatching {
+            if (trimmed.contains("://")) Uri.parse(trimmed).host else trimmed
+        }.getOrNull() ?: trimmed
+        val normalized = extracted.lowercase(Locale.US).trimEnd('.')
+        if (normalized.isNotBlank() && !isLocalOrPrivateHost(normalized) && !matchesHostSet(normalized, blockedAdHosts)) {
+            dynamicTrustedHosts.add(normalized)
+        }
+    }
     fun validateUrl(rawUrl: String, requireTrustedHost: Boolean = false): SecurityCheckResult {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) {
@@ -77,7 +90,7 @@ class StreamSecurityPolicy(
             )
         }
 
-        if (requireTrustedHost && !matchesHostSet(host, trustedPlayerHosts)) {
+        if (requireTrustedHost && !matchesHostSet(host, trustedPlayerHosts) && !matchesHostSet(host, dynamicTrustedHosts)) {
             return SecurityCheckResult(
                 PolicyVerdict.BLOCK_UNTRUSTED_DOMAIN,
                 "Host is not in trusted player hosts: $host",
@@ -90,7 +103,7 @@ class StreamSecurityPolicy(
 
     fun isTrustedPlayerHost(host: String?): Boolean {
         val normalized = host?.lowercase(Locale.US)?.trimEnd('.') ?: return false
-        return matchesHostSet(normalized, trustedPlayerHosts)
+        return matchesHostSet(normalized, trustedPlayerHosts) || matchesHostSet(normalized, dynamicTrustedHosts)
     }
 
     fun isLocalOrPrivateHost(host: String): Boolean {
@@ -152,6 +165,9 @@ class StreamSecurityPolicy(
             "vidsrc.in",
             "vidsrc.pm",
             "vidsrc.icu",
+            "vidsrc.mov",
+            "moviesapi.club",
+            "multiembed.mov",
             "tmdb.org",
             "themoviedb.org",
             "opensubtitles.com",

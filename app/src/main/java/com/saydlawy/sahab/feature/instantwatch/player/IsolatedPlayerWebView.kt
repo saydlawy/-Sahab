@@ -486,6 +486,7 @@ fun IsolatedPlayerWebView(
                 if (view.tag != tagKey) {
                     view.tag = tagKey
                     sniffedUrls.clear()
+                    latestNavGuard.allowEmbedOrigin(embedUrl)
                     if (!latestNavGuard.shouldBlockNavigation(embedUrl, isForMainFrame = true)) {
                         view.loadUrl(embedUrl)
                     } else {

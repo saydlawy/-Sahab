@@ -453,31 +453,33 @@ fun InstantWatchScreen(
                     isEmbedProbing = false
                     return
                 }
-                val isTvItem = item.mediaType == InstantMediaType.TV
-                val initialList = enabledServers.mapNotNull { srv ->
-                    val url = srv.buildUrl(
-                        isTv = isTvItem,
-                        tmdbId = item.tmdbId,
-                        imdbId = item.imdbId,
-                        seasonNumber = season,
-                        episodeNumber = episode,
-                        title = item.title,
-                    ) ?: return@mapNotNull null
-                    EmbedServerProbeResult(
-                        serverId = srv.id,
-                        serverName = srv.name,
-                        embedUrl = url,
-                        isProbing = true,
-                        statusNote = "جاري الاصطياد في الخلفية...",
-                    )
-                }
-                embedProbeResults = initialList
-                if (initialList.isEmpty()) {
-                    isEmbedProbing = false
-                    return
-                }
                 isEmbedProbing = true
                 embedProbeJob = scope.launch {
+                    val resolvedImdbId = item.imdbId?.takeIf { it.isNotBlank() }
+                        ?: sessionManager.imdbResolver.fetchImdbId(item.tmdbId, item.mediaType)
+                    val isTvItem = item.mediaType == InstantMediaType.TV
+                    val initialList = enabledServers.mapNotNull { srv ->
+                        val url = srv.buildUrl(
+                            isTv = isTvItem,
+                            tmdbId = item.tmdbId,
+                            imdbId = resolvedImdbId,
+                            seasonNumber = season,
+                            episodeNumber = episode,
+                            title = item.originalTitle.ifBlank { item.title },
+                        ).takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        EmbedServerProbeResult(
+                            serverId = srv.id,
+                            serverName = srv.name,
+                            embedUrl = url,
+                            isProbing = true,
+                            statusNote = "جاري الاصطياد في الخلفية...",
+                        )
+                    }
+                    embedProbeResults = initialList
+                    if (initialList.isEmpty()) {
+                        isEmbedProbing = false
+                        return@launch
+                    }
                     val serverMap = enabledServers.associateBy { it.id }
                     initialList.forEach { initial ->
                         val srv = serverMap[initial.serverId] ?: return@forEach

@@ -12,6 +12,10 @@ class NavigationGuard(
     /**
      * Returns true if navigation should be BLOCKED (matches WebViewClient.shouldOverrideUrlLoading).
      */
+    fun allowEmbedOrigin(url: String) {
+        policy.allowHost(url)
+    }
+
     fun shouldBlockNavigation(url: String?, isForMainFrame: Boolean): Boolean {
         val target = url?.trim().orEmpty()
         if (target.isEmpty()) return true
