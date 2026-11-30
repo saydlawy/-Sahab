@@ -839,9 +839,7 @@ fun InstantWatchScreen(
                             )
                         }
                     }
-                    val trendingTv = remember(discoverFeed.trendingAll) {
-                        discoverFeed.trendingAll.filter { it.mediaType == InstantMediaType.TV }
-                    }
+                    val trendingTv = discoverFeed.trendingAll.filter { it.mediaType == InstantMediaType.TV }
                     if (trendingTv.isNotEmpty()) {
                         item {
                             TopTenDetailedCarouselSection(

@@ -15,9 +15,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -394,11 +391,11 @@ internal fun InstantWatchTopBar(
                         .onFocusChanged { searchBtnFocused = it.isFocused },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = "بحث",
-                            tint = if (searchExpanded || searchBtnFocused) Palette.CinematicBg else Palette.Text,
-                            modifier = Modifier.size(20.dp),
+                        Text(
+                            text = if (searchExpanded) "✕" else "🔍",
+                            color = if (searchExpanded || searchBtnFocused) Palette.CinematicBg else Palette.Text,
+                            fontSize = if (searchExpanded) 15.sp else 16.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
