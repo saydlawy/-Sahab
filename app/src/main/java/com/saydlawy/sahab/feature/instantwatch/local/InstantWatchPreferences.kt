@@ -1,5 +1,8 @@
 package com.saydlawy.sahab.feature.instantwatch.local
 
+import com.saydlawy.sahab.feature.instantwatch.plugins.SahabJsPlugin
+import com.saydlawy.sahab.feature.instantwatch.plugins.normalizePluginBaseUrl
+
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +117,9 @@ class InstantWatchPreferences(context: Context) {
 
     private val _embedServers = MutableStateFlow(readEmbedServers())
     val embedServers: StateFlow<List<CustomEmbedServer>> = _embedServers.asStateFlow()
+
+    private val _jsPlugins = MutableStateFlow(readJsPlugins())
+    val jsPlugins: StateFlow<List<SahabJsPlugin>> = _jsPlugins.asStateFlow()
 
     val isEnabled: Boolean
         get() = _settings.value.enabled
@@ -235,6 +241,52 @@ class InstantWatchPreferences(context: Context) {
             .getOrDefault(emptyList())
     }
 
+    fun addOrUpdateJsPlugin(plugin: SahabJsPlugin) {
+        val cleanCode = plugin.scriptCode.trim()
+        if (cleanCode.isBlank()) return
+        val cleanName = plugin.name.trim().ifBlank { "إضافة ${_jsPlugins.value.size + 1}" }
+        val current = _jsPlugins.value.toMutableList()
+        val idx = if (plugin.id.isNotBlank()) current.indexOfFirst { it.id == plugin.id } else -1
+        val normalized = plugin.copy(
+            id = if (idx >= 0) current[idx].id else "jsp_${System.currentTimeMillis()}",
+            name = cleanName,
+            baseUrl = normalizePluginBaseUrl(plugin.baseUrl),
+            scriptCode = cleanCode,
+        )
+        if (idx >= 0) current[idx] = normalized else current.add(normalized)
+        persistJsPlugins(current)
+    }
+
+    fun toggleJsPlugin(id: String, enabled: Boolean) {
+        persistJsPlugins(_jsPlugins.value.map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    fun updateJsPluginBaseUrl(id: String, baseUrl: String) {
+        val clean = normalizePluginBaseUrl(baseUrl)
+        persistJsPlugins(_jsPlugins.value.map { if (it.id == id) it.copy(baseUrl = clean) else it })
+    }
+
+    fun removeJsPlugin(id: String) {
+        persistJsPlugins(_jsPlugins.value.filterNot { it.id == id })
+    }
+
+    fun replaceAllJsPlugins(plugins: List<SahabJsPlugin>) {
+        persistJsPlugins(plugins.map { it.copy(baseUrl = normalizePluginBaseUrl(it.baseUrl)) })
+    }
+
+    private fun persistJsPlugins(list: List<SahabJsPlugin>) {
+        val raw = runCatching { json.encodeToString(list) }.getOrDefault("[]")
+        prefs.edit().putString(KEY_JS_PLUGINS, raw).apply()
+        _jsPlugins.value = list
+    }
+
+    private fun readJsPlugins(): List<SahabJsPlugin> {
+        val raw = prefs.getString(KEY_JS_PLUGINS, null).orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<SahabJsPlugin>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
     companion object {
         private const val PREFS_NAME = "instant_watch_prefs"
         private const val KEY_ENABLED = "enabled"
@@ -245,5 +297,6 @@ class InstantWatchPreferences(context: Context) {
         private const val KEY_OPENSUB_API = "opensubtitles_api_key"
         private const val KEY_CUSTOM_WATCHLISTS = "custom_watchlists_json"
         private const val KEY_EMBED_SERVERS = "custom_embed_servers_json"
+        private const val KEY_JS_PLUGINS = "custom_js_plugins_json"
     }
 }

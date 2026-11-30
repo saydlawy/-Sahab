@@ -1,5 +1,7 @@
 package com.saydlawy.sahab.feature.instantwatch.presentation
 
+import com.saydlawy.sahab.feature.instantwatch.plugins.JsPluginSearchRequest
+
 import com.saydlawy.sahab.ui.theme.Palette
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
@@ -68,6 +70,7 @@ fun InstantWatchScreen(
     var showCreateWatchlistDialog by remember { mutableStateOf(false) }
     var watchlistDialogItem by remember { mutableStateOf<InstantMediaItem?>(null) }
     val embedServers by sessionManager.preferences.embedServers.collectAsState()
+    val jsPlugins by sessionManager.preferences.jsPlugins.collectAsState()
     var embedProbeResults by remember { mutableStateOf<List<EmbedServerProbeResult>>(emptyList()) }
     var isEmbedProbing by remember { mutableStateOf(false) }
     var embedProbeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -459,7 +462,8 @@ fun InstantWatchScreen(
             ) {
                 embedProbeJob?.cancel()
                 val enabledServers = embedServers.filter { it.enabled }
-                if (enabledServers.isEmpty()) {
+                val enabledPlugins = jsPlugins.filter { it.enabled && it.normalizedBaseUrl().isNotBlank() }
+                if (enabledServers.isEmpty() && enabledPlugins.isEmpty()) {
                     embedProbeResults = emptyList()
                     isEmbedProbing = false
                     return
@@ -486,10 +490,66 @@ fun InstantWatchScreen(
                             statusNote = "جاري الاصطياد في الخلفية...",
                         )
                     }
-                    embedProbeResults = initialList
-                    if (initialList.isEmpty()) {
+                    val pluginPlaceholders = enabledPlugins.map { pl ->
+                        EmbedServerProbeResult(
+                            serverId = "plugin_${pl.id}",
+                            serverName = "🧩 ${pl.name}",
+                            embedUrl = "",
+                            isProbing = true,
+                            statusNote = "جاري البحث عبر الإضافة...",
+                        )
+                    }
+                    embedProbeResults = pluginPlaceholders + initialList
+                    if (pluginPlaceholders.isEmpty() && initialList.isEmpty()) {
                         isEmbedProbing = false
                         return@launch
+                    }
+                    val pluginReq = JsPluginSearchRequest(
+                        title = item.title,
+                        originalTitle = item.originalTitle.ifBlank { item.title },
+                        arabicTitle = item.title,
+                        year = item.releaseYear,
+                        isTv = isTvItem,
+                        season = season,
+                        episode = episode,
+                        tmdbId = item.tmdbId,
+                        imdbId = resolvedImdbId,
+                    )
+                    enabledPlugins.forEach { pl ->
+                        val pid = "plugin_${pl.id}"
+                        val exec = sessionManager.jsPluginRuntime.execute(pl, pluginReq)
+                        val best = exec.matches.firstOrNull()
+                        if (best == null || best.watchUrl.isBlank()) {
+                            embedProbeResults = embedProbeResults.map {
+                                if (it.serverId == pid) {
+                                    it.copy(
+                                        isProbing = false,
+                                        statusNote = exec.error ?: "لم يتم العثور على رابط مطابق",
+                                    )
+                                } else it
+                            }
+                        } else {
+                            embedProbeResults = embedProbeResults.map {
+                                if (it.serverId == pid) {
+                                    it.copy(
+                                        embedUrl = best.watchUrl,
+                                        statusNote = "جاري الاصطياد في الخلفية...",
+                                    )
+                                } else it
+                            }
+                            val tempSrv = com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer(
+                                id = pid,
+                                name = "🧩 ${pl.name}",
+                                movieUrlTemplate = best.watchUrl,
+                            )
+                            val probed = sessionManager.backgroundEmbedSniffer.probeServer(
+                                server = tempSrv,
+                                embedUrl = best.watchUrl,
+                            )
+                            embedProbeResults = embedProbeResults.map {
+                                if (it.serverId == pid) probed else it
+                            }
+                        }
                     }
                     val serverMap = enabledServers.associateBy { it.id }
                     initialList.forEach { initial ->
@@ -586,7 +646,7 @@ fun InstantWatchScreen(
                 },
                 embedProbeResults = embedProbeResults,
                 isEmbedProbing = isEmbedProbing,
-                hasConfiguredEmbedServers = embedServers.any { it.enabled },
+                hasConfiguredEmbedServers = embedServers.any { it.enabled } || jsPlugins.any { it.enabled && it.normalizedBaseUrl().isNotBlank() },
                 onSelectEmbedQuality = { quality ->
                     val target = activeTarget ?: Triple(r.item, null, null)
                     scope.launch {

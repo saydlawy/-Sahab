@@ -37,6 +37,7 @@ object InstantWatchQrSync {
         includeGeneral: Boolean,
         includeSubtitleKeys: Boolean,
         includeEmbedServers: Boolean,
+        includeJsPlugins: Boolean = false,
         includeTorrent: Boolean,
     ): InstantWatchTransferPayload {
         val iw = iwPrefs.settings.value
@@ -51,6 +52,8 @@ object InstantWatchQrSync {
             openSubtitlesApiKey = if (includeSubtitleKeys) iw.openSubtitlesApiKey else "",
             includeEmbedServers = includeEmbedServers,
             embedServers = if (includeEmbedServers) iwPrefs.embedServers.value else emptyList(),
+            includeJsPlugins = includeJsPlugins,
+            jsPlugins = if (includeJsPlugins) iwPrefs.jsPlugins.value else emptyList(),
             includeTorrent = includeTorrent && ts != null,
             torrentEnabled = ts?.enabled ?: true,
             torrentEngineMode = ts?.engineMode?.name ?: TorrentEngineMode.AUTO.name,
@@ -82,6 +85,10 @@ object InstantWatchQrSync {
         if (payload.includeEmbedServers) {
             payload.embedServers.forEach { iwPrefs.addOrUpdateEmbedServer(it) }
             applied += "${payload.embedServers.size} سيرفر Embed"
+        }
+        if (payload.includeJsPlugins) {
+            payload.jsPlugins.forEach { iwPrefs.addOrUpdateJsPlugin(it) }
+            applied += "${payload.jsPlugins.size} إضافة JS"
         }
         if (payload.includeTorrent && torrentPrefs != null) {
             torrentPrefs.setEnabled(payload.torrentEnabled)

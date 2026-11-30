@@ -24,6 +24,7 @@ fun InstantWatchSettingsPanel(
     val scope = rememberCoroutineScope()
     val settings by sessionManager.preferences.settings.collectAsState()
     val embedServers by sessionManager.preferences.embedServers.collectAsState()
+    val jsPlugins by sessionManager.preferences.jsPlugins.collectAsState()
     var feedback by remember { mutableStateOf<String?>(null) }
 
     var subdlKey by remember(settings.subdlApiKey) { mutableStateOf(settings.subdlApiKey) }
@@ -72,6 +73,17 @@ fun InstantWatchSettingsPanel(
                 },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger),
             ) { Text("مسح سجل المشاهدة الفورية") }
+        }
+
+        SettingsAccordionCard(
+            title = "إضافات سحاب (JS Plugins)",
+            subtitle = "إضافات مستقلة بملفات .js للبحث والمشاهدة",
+            badge = "${jsPlugins.size}",
+        ) {
+            JsPluginsSettingsSection(
+                sessionManager = sessionManager,
+                onFeedback = { feedback = it },
+            )
         }
 
         SettingsAccordionCard(

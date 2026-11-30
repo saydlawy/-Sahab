@@ -14,6 +14,7 @@ import com.saydlawy.sahab.feature.instantwatch.domain.StreamResolver
 import com.saydlawy.sahab.feature.instantwatch.domain.SubtitleManager
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchDatabase
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchPreferences
+import com.saydlawy.sahab.feature.instantwatch.plugins.JsPluginRuntime
 import com.saydlawy.sahab.feature.instantwatch.security.AdBlockHostEngine
 import com.saydlawy.sahab.feature.instantwatch.security.NavigationGuard
 import com.saydlawy.sahab.feature.instantwatch.security.RequestInspector
@@ -49,6 +50,7 @@ class PlayerSessionManager(
     openSubtitlesApiKey: String = "",
 ) {
     val preferences = InstantWatchPreferences(context)
+    val jsPluginRuntime = JsPluginRuntime(context)
     val database = InstantWatchDatabase.getInstance(context)
     val adBlockEngine = AdBlockHostEngine().apply { loadFromContext(context) }
     val securityPolicy = StreamSecurityPolicy(adBlockEngine = adBlockEngine)

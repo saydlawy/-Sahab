@@ -7,6 +7,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
+import com.saydlawy.sahab.feature.instantwatch.plugins.SahabJsPlugin
 import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
 import kotlinx.serialization.Serializable
@@ -26,6 +27,8 @@ data class InstantWatchTransferPayload(
     val openSubtitlesApiKey: String = "",
     val includeEmbedServers: Boolean = false,
     val embedServers: List<CustomEmbedServer> = emptyList(),
+    val includeJsPlugins: Boolean = false,
+    val jsPlugins: List<SahabJsPlugin> = emptyList(),
     val includeTorrent: Boolean = false,
     val torrentEnabled: Boolean = true,
     val torrentEngineMode: String = TorrentEngineMode.AUTO.name,
