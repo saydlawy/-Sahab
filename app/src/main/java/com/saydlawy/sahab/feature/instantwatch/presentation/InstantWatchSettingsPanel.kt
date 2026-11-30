@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import com.saydlawy.sahab.feature.torrent.presentation.TorrentSettingsPanel
+import com.saydlawy.sahab.feature.instantwatch.sync.InstantWatchQrSyncSection
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -345,6 +346,13 @@ fun InstantWatchSettingsPanel(
                 }
             }
         }
+
+        HorizontalDivider(color = Palette.CardSurfaceElevated)
+
+        InstantWatchQrSyncSection(
+            sessionManager = sessionManager,
+            onFeedback = { feedback = it },
+        )
 
         HorizontalDivider(color = Palette.CardSurfaceElevated)
 
