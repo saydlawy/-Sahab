@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -639,28 +640,39 @@ private fun SettingsActionChip(
     isDanger: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
     val bg = when {
-        isDanger && focused -> Color(0xFFB91C1C)
-        isDanger -> Color(0xFF7F1D1D)
-        selected -> Color(0xFF0284C7)
+        isDanger && focused -> Color(0xFF4C1D24)
+        isDanger -> Color(0xFF2A161B)
+        selected -> primary
         focused -> Palette.CardBorderIdle
-        else -> Palette.CardSurfaceElevated
+        else -> Color.Transparent
     }
-    val border = if (focused) Palette.FocusCyan else Palette.CardBorderIdle
+    val border = when {
+        focused -> primary
+        isDanger -> Color(0xFF7F1D1D)
+        selected -> primary
+        else -> Palette.CardBorderIdle
+    }
+    val textColor = when {
+        isDanger -> Color(0xFFFCA5A5)
+        selected -> MaterialTheme.colorScheme.onPrimary
+        else -> Color.White
+    }
     Surface(
         modifier = Modifier
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(50),
         color = bg,
         border = BorderStroke(if (focused) 2.dp else 1.dp, border),
     ) {
         Text(
             text = label,
-            color = Color.White,
+            color = textColor,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }
 }
