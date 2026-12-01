@@ -175,26 +175,19 @@ fun InstantPlayerScreen(
     var previewText by remember(session) { mutableStateOf<String?>(null) }
     val downloadedCache = remember(session) { mutableStateMapOf<String, String>() }
 
-    val allEmbedServers by sessionManager.preferences.embedServers.collectAsState()
-    val enabledEmbedServers = remember(allEmbedServers) { allEmbedServers.filter { it.enabled } }
-    var selectedServer by remember(session, enabledEmbedServers) {
-        mutableStateOf<CustomEmbedServer?>(enabledEmbedServers.firstOrNull())
-    }
-    var showServerPanel by remember { mutableStateOf(false) }
     var showEnginePanel by remember { mutableStateOf(false) }
-    var useExoPlayer by remember(session, selectedServer) { mutableStateOf(false) }
-    var sniffedStreams by remember(session, selectedServer, reloadKey) { mutableStateOf<List<SniffedStream>>(emptyList()) }
-    var selectedSniffedStream by remember(session, selectedServer, reloadKey) { mutableStateOf<SniffedStream?>(null) }
+    var useExoPlayer by remember(session) { mutableStateOf(false) }
+    var sniffedStreams by remember(session, reloadKey) { mutableStateOf<List<SniffedStream>>(emptyList()) }
+    var selectedSniffedStream by remember(session, reloadKey) { mutableStateOf<SniffedStream?>(null) }
     val sniffedStream = selectedSniffedStream ?: sniffedStreams.firstOrNull()
-    var exoStatusMessage by remember(session, selectedServer, reloadKey) { mutableStateOf<String?>(null) }
+    var exoStatusMessage by remember(session, reloadKey) { mutableStateOf<String?>(null) }
     val isEmbedSource = session.source is ResolvedPlaybackSource.IsolatedEmbed
-    val serverPanelFocus = remember { FocusRequester() }
     val enginePanelFocus = remember { FocusRequester() }
     val subtitlePanelFocus = remember { FocusRequester() }
     val topBarFocus = remember { FocusRequester() }
     val playerFocus = remember { FocusRequester() }
-    val webViewController = remember(session, selectedServer, reloadKey) { WebViewPlayerController() }
-    val media3Controller = remember(session, selectedServer, reloadKey, useExoPlayer) { Media3PlayerController() }
+    val webViewController = remember(session, reloadKey) { WebViewPlayerController() }
+    val media3Controller = remember(session, reloadKey, useExoPlayer) { Media3PlayerController() }
     val torrentSettings by sessionManager.torrentBridge.settings.collectAsState()
     val audioTracks by media3Controller.audioTracks.collectAsState()
     val embeddedSubtitleTracks by media3Controller.subtitleTracks.collectAsState()
@@ -208,7 +201,7 @@ fun InstantPlayerScreen(
             resizeBadgeText = null
         }
     }
-    var nativeIsPlaying by remember(session, selectedServer, reloadKey, useExoPlayer) { mutableStateOf(true) }
+    var nativeIsPlaying by remember(session, reloadKey, useExoPlayer) { mutableStateOf(true) }
     val requestTopBarFocus: () -> Unit = {
         showTopBar = true
         scope.launch {
@@ -224,7 +217,7 @@ fun InstantPlayerScreen(
         runCatching { topBarFocus.requestFocus() }
     }
     // After any panel closes, return focus to the top bar instead of an arbitrary chip.
-    val anyPanelOpen = showSubtitlePanel || showServerPanel || showEnginePanel || showTracksPanel
+    val anyPanelOpen = showSubtitlePanel || showEnginePanel || showTracksPanel
     var hadPanelOpen by remember { mutableStateOf(false) }
     LaunchedEffect(anyPanelOpen) {
         if (!anyPanelOpen) {
@@ -272,7 +265,6 @@ fun InstantPlayerScreen(
         when {
             showTracksPanel -> showTracksPanel = false
             showSubtitlePanel -> showSubtitlePanel = false
-            showServerPanel -> showServerPanel = false
             showEnginePanel -> showEnginePanel = false
             showTopBar -> showTopBar = false
             else -> onClose()
@@ -287,12 +279,6 @@ fun InstantPlayerScreen(
     LaunchedEffect(showTracksPanel) {
         if (showTracksPanel) {
             runCatching { tracksPanelFocus.requestFocus() }
-        }
-    }
-
-    LaunchedEffect(showServerPanel) {
-        if (showServerPanel) {
-            runCatching { serverPanelFocus.requestFocus() }
         }
     }
 
@@ -463,16 +449,7 @@ fun InstantPlayerScreen(
                     )
                 }
                 is ResolvedPlaybackSource.IsolatedEmbed -> {
-                    val activeEmbedUrl = remember(src.embedUrl, selectedServer, session) {
-                        selectedServer?.buildUrl(
-                            tmdbId = session.item.tmdbId,
-                            imdbId = session.item.imdbId,
-                            isTv = session.item.mediaType == com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType.TV,
-                            seasonNumber = session.seasonNumber,
-                            episodeNumber = session.episodeNumber,
-                            title = session.item.originalTitle.ifBlank { session.item.title },
-                        )?.takeIf { it.isNotBlank() } ?: src.embedUrl
-                    }
+                    val activeEmbedUrl = src.embedUrl
                     val isDirectEmbedStream = remember(activeEmbedUrl) {
                         CustomEmbedServer.isDirectStreamUrl(activeEmbedUrl)
                     }
@@ -844,17 +821,6 @@ fun InstantPlayerScreen(
                                     onClick = { showTopBar = false },
                                 )
                                 CinemaIconSquareButton(
-                                    iconType = "server",
-                                    onClick = {
-                                        controlsPing++
-                                        showServerPanel = !showServerPanel
-                                        if (showServerPanel) {
-                                            showEnginePanel = false
-                                            showSubtitlePanel = false
-                                        }
-                                    },
-                                )
-                                CinemaIconSquareButton(
                                     iconType = "cc",
                                     active = subtitleCues.isNotEmpty(),
                                     onClick = {
@@ -869,7 +835,6 @@ fun InstantPlayerScreen(
                                         controlsPing++
                                         showEnginePanel = !showEnginePanel
                                         if (showEnginePanel) {
-                                            showServerPanel = false
                                             showSubtitlePanel = false
                                             showTracksPanel = false
                                         }
@@ -883,8 +848,7 @@ fun InstantPlayerScreen(
                                             controlsPing++
                                             showTracksPanel = !showTracksPanel
                                             if (showTracksPanel) {
-                                                showServerPanel = false
-                                                showSubtitlePanel = false
+                                                    showSubtitlePanel = false
                                                 showEnginePanel = false
                                             }
                                         },
@@ -926,17 +890,6 @@ fun InstantPlayerScreen(
                                         onClick = { showTopBar = false },
                                     )
                                     CinemaIconSquareButton(
-                                        iconType = "server",
-                                        onClick = {
-                                            controlsPing++
-                                            showServerPanel = !showServerPanel
-                                            if (showServerPanel) {
-                                                showEnginePanel = false
-                                                showSubtitlePanel = false
-                                            }
-                                        },
-                                    )
-                                    CinemaIconSquareButton(
                                         iconType = "cc",
                                         active = subtitleCues.isNotEmpty(),
                                         onClick = {
@@ -951,8 +904,7 @@ fun InstantPlayerScreen(
                                             controlsPing++
                                             showEnginePanel = !showEnginePanel
                                             if (showEnginePanel) {
-                                                showServerPanel = false
-                                                showSubtitlePanel = false
+                                                    showSubtitlePanel = false
                                                 showTracksPanel = false
                                             }
                                         },
@@ -965,8 +917,7 @@ fun InstantPlayerScreen(
                                                 controlsPing++
                                                 showTracksPanel = !showTracksPanel
                                                 if (showTracksPanel) {
-                                                    showServerPanel = false
-                                                    showSubtitlePanel = false
+                                                            showSubtitlePanel = false
                                                     showEnginePanel = false
                                                 }
                                             },
@@ -1419,84 +1370,6 @@ fun InstantPlayerScreen(
                             fontWeight = if (track.isSelected) FontWeight.Bold else FontWeight.Normal,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                    }
-                }
-            }
-        }
-
-        if (showServerPanel && isEmbedSource) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 16.dp)
-                    .onPreviewKeyEvent { it.key == Key.DirectionLeft || it.key == Key.DirectionRight }
-                    .widthIn(max = 320.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Palette.DialogBg)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "اختر سيرفر التشغيل",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    CompactBarChip(
-                        label = "إغلاق",
-                        bgColor = Palette.CardSurfaceElevated,
-                        textColor = Palette.Glow,
-                        onClick = { showServerPanel = false },
-                    )
-                }
-                if (enabledEmbedServers.isEmpty()) {
-                    Text(
-                        text = "لا توجد سيرفرات Embed مضافة. أضف سيرفراتك من إعدادات المشاهدة الفورية.",
-                        color = Palette.TextDim,
-                        fontSize = 12.sp,
-                    )
-                } else {
-                    enabledEmbedServers.forEachIndexed { idx, server ->
-                        val active = server.id == selectedServer?.id
-                        var focused by remember { mutableStateOf(false) }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(if (active || (selectedServer == null && idx == 0)) Modifier.focusRequester(serverPanelFocus) else Modifier)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(
-                                    width = if (focused) 2.dp else 0.dp,
-                                    color = if (focused) Palette.Glow else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp),
-                                )
-                                .background(
-                                    when {
-                                        active -> Palette.Royal
-                                        focused -> Palette.CardBorderIdle
-                                        else -> Palette.CardSurfaceElevated
-                                    }
-                                )
-                                .onFocusChanged { focused = it.isFocused }
-                                .clickable {
-                                    selectedServer = server
-                                    showServerPanel = false
-                                    errorMessage = null
-                                    reloadKey++
-                                }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = if (active) "${server.name}  ✓" else server.name,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
                     }
                 }
             }
