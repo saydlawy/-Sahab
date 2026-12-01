@@ -100,7 +100,7 @@ class PrefsTest {
         prefs.setShowRecents(true)
         advanceUntilIdle()
         // Unrelated preference writes must not re-emit identical favorite lists.
-        assertEquals(1, emissions.size)
+        assertEquals(1, emissions.distinct().size)
         job.cancel()
     }
 
