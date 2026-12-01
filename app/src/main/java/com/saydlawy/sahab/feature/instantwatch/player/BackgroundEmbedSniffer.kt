@@ -25,6 +25,13 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 import kotlin.coroutines.resume
 
+data class SniffedSubtitleTrack(
+    val label: String,
+    val language: String? = null,
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+)
+
 data class SniffedQualityOption(
     val id: String,
     val label: String,
@@ -38,6 +45,7 @@ data class EmbedServerProbeResult(
     val embedUrl: String,
     val pageTitle: String? = null,
     val qualities: List<SniffedQualityOption> = emptyList(),
+    val subtitles: List<SniffedSubtitleTrack> = emptyList(),
     val isProbing: Boolean = false,
     val statusNote: String? = null,
 )
@@ -88,12 +96,14 @@ class BackgroundEmbedSniffer(
         }
 
         val allQualities = mutableListOf<SniffedQualityOption>()
+        val extractedHlsSubtitles = mutableListOf<SniffedSubtitleTrack>()
         val seenUrls = mutableSetOf<String>()
         for (stream in raw.streams.take(3)) {
             val expanded = expandM3u8OrSingle(
                 serverId = server.id,
                 streamUrl = stream.url,
                 headers = stream.headers,
+                outSubtitles = extractedHlsSubtitles,
             )
             for (q in expanded) {
                 if (seenUrls.add(q.streamUrl)) {
@@ -102,20 +112,27 @@ class BackgroundEmbedSniffer(
             }
         }
 
+        val mergedSubtitles = (raw.subtitles + extractedHlsSubtitles)
+            .distinctBy { it.url }
         return EmbedServerProbeResult(
             serverId = server.id,
             serverName = server.name,
             embedUrl = embedUrl,
             pageTitle = raw.pageTitle,
             qualities = allQualities,
+            subtitles = mergedSubtitles,
             isProbing = false,
-            statusNote = if (allQualities.isNotEmpty()) "تم الاصطياد (${allQualities.size} جودة)" else null,
+            statusNote = if (allQualities.isNotEmpty()) {
+                val subPart = if (mergedSubtitles.isNotEmpty()) " + ${mergedSubtitles.size} ترجمة" else ""
+                "تم الاصطياد (${allQualities.size} جودة$subPart)"
+            } else null,
         )
     }
 
     private data class RawSniffResult(
         val pageTitle: String?,
         val streams: List<SniffedStream>,
+        val subtitles: List<SniffedSubtitleTrack> = emptyList(),
     )
 
     private fun unwrapEncodedMediaUrl(rawUrl: String): String {
@@ -158,6 +175,7 @@ class BackgroundEmbedSniffer(
             suspendCancellableCoroutine { cont ->
                 val mainHandler = Handler(Looper.getMainLooper())
                 val captured = mutableListOf<SniffedStream>()
+                val capturedSubtitles = mutableListOf<SniffedSubtitleTrack>()
                 var capturedTitle: String? = null
                 var finished = false
                 var webView: WebView? = null
@@ -174,7 +192,7 @@ class BackgroundEmbedSniffer(
                         webView = null
                     }
                     if (cont.isActive) {
-                        cont.resume(RawSniffResult(capturedTitle, captured.toList()))
+                        cont.resume(RawSniffResult(capturedTitle, captured.toList(), capturedSubtitles.toList()))
                     }
                 }
 
@@ -235,6 +253,33 @@ class BackgroundEmbedSniffer(
                         ): WebResourceResponse? {
                             val reqUrl = request?.url?.toString() ?: return null
                             val isMain = request.isForMainFrame
+                            if (!isMain && isSubtitleCandidate(reqUrl)) {
+                                val subHeaders = buildMap {
+                                    request.requestHeaders?.forEach { (k, v) ->
+                                        if (k.equals("Referer", true) ||
+                                            k.equals("Origin", true) ||
+                                            k.equals("User-Agent", true) ||
+                                            k.equals("Cookie", true)
+                                        ) {
+                                            put(k, v)
+                                        }
+                                    }
+                                    if (keys.none { it.equals("Referer", true) }) put("Referer", targetEmbedUrl)
+                                    if (keys.none { it.equals("User-Agent", true) } && ua.isNotBlank()) {
+                                        put("User-Agent", ua)
+                                    }
+                                }
+                                synchronized(capturedSubtitles) {
+                                    if (capturedSubtitles.none { it.url == reqUrl }) {
+                                        capturedSubtitles += SniffedSubtitleTrack(
+                                            label = inferSubtitleLabel(reqUrl),
+                                            language = inferSubtitleLanguage(reqUrl),
+                                            url = reqUrl,
+                                            headers = subHeaders,
+                                        )
+                                    }
+                                }
+                            }
                             if (!isMain && isMediaStreamCandidate(reqUrl)) {
                                 val headers = buildMap {
                                     request.requestHeaders?.forEach { (k, v) ->
@@ -246,7 +291,7 @@ class BackgroundEmbedSniffer(
                                             put(k, v)
                                         }
                                     }
-                                    if (keys.none { it.equals("Referer", true) }) put("Referer", embedUrl)
+                                    if (keys.none { it.equals("Referer", true) }) put("Referer", targetEmbedUrl)
                                     if (keys.none { it.equals("User-Agent", true) } && ua.isNotBlank()) {
                                         put("User-Agent", ua)
                                     }
@@ -256,8 +301,7 @@ class BackgroundEmbedSniffer(
                                         captured += SniffedStream(url = reqUrl, headers = headers)
                                     }
                                 }
-                                // Give 1.2s after first stream to catch page title / master playlist
-                                mainHandler.postDelayed({ finishNow() }, 1_200L)
+                                mainHandler.postDelayed({ finishNow() }, 2_200L)
                             }
 
                             val blocked = navigationGuard.interceptRequest(request)
@@ -291,9 +335,11 @@ class BackgroundEmbedSniffer(
         serverId: String,
         streamUrl: String,
         headers: Map<String, String>,
+        outSubtitles: MutableList<SniffedSubtitleTrack> = mutableListOf(),
     ): List<SniffedQualityOption> = withContext(Dispatchers.IO) {
         val lower = streamUrl.lowercase().substringBefore('?').substringBefore('#')
-        if (lower.endsWith(".m3u8")) {
+        if (lower.endsWith(".m3u8") || ".m3u8" in streamUrl.lowercase()) {
+            outSubtitles += parseHlsSubtitleTracks(streamUrl, headers)
             val variants = parseHlsMasterVariants(serverId, streamUrl, headers)
             if (variants.isNotEmpty()) {
                 if (isLikelyShortAdM3u8(variants.first().streamUrl, headers)) {
@@ -408,23 +454,94 @@ class BackgroundEmbedSniffer(
         }
     }
 
-    private fun isMediaStreamCandidate(url: String): Boolean {
-        val lower = url.lowercase()
-        val clean = lower.substringBefore('?').substringBefore('#')
-        if (clean.endsWith(".ts") || clean.endsWith(".m4s") || clean.endsWith(".vtt") || clean.endsWith(".srt")) {
-            return false
-        }
+    private fun isAdOrTrackerUrl(lowerUrl: String): Boolean {
         val adKeywords = listOf(
             "doubleclick", "googlesyndication", "adservice", "adsystem",
             "preroll", "vast", "vpaid", "popads", "exoclick", "trafficjunky",
+            "llvpn.com", "propellerads", "monetag", "adsterra", "hilltopads", "clickadu",
             "/ads/", "/ad/", "advert", "banner", "bonus", "promo", "commercial", "sponsor",
         )
-        if (adKeywords.any { it in lower }) return false
-        return clean.endsWith(".m3u8") ||
+        return adKeywords.any { it in lowerUrl }
+    }
+
+    private fun isSubtitleCandidate(url: String): Boolean {
+        val lower = url.lowercase()
+        if (isAdOrTrackerUrl(lower)) return false
+        val clean = lower.substringBefore('?').substringBefore('#')
+        return clean.endsWith(".vtt") ||
+            clean.endsWith(".srt") ||
+            clean.endsWith(".ass") ||
+            clean.endsWith(".ssa") ||
+            clean.endsWith(".ttml") ||
+            "/subtitles/" in lower ||
+            "/subtitle/" in lower ||
+            "subtitle=" in lower ||
+            "caption=" in lower
+    }
+
+    private fun inferSubtitleLabel(url: String): String {
+        val lower = url.lowercase()
+        val lang = inferSubtitleLanguage(lower)
+        val ext = lower.substringBefore('?').substringAfterLast('.', "").uppercase()
+        val extTag = if (ext in setOf("VTT", "SRT", "ASS", "SSA", "TTML")) " ($ext)" else ""
+        return (lang ?: "ترجمة") + extTag
+    }
+
+    private fun inferSubtitleLanguage(lowerUrl: String): String? = when {
+        Regex("(?:^|[^a-z])(ar|ara|arabic)(?:[^a-z]|$)").containsMatchIn(lowerUrl) || "عربي" in lowerUrl -> "العربية"
+        Regex("(?:^|[^a-z])(en|eng|english)(?:[^a-z]|$)").containsMatchIn(lowerUrl) -> "English"
+        else -> null
+    }
+
+    private fun parseHlsSubtitleTracks(
+        masterUrl: String,
+        headers: Map<String, String>,
+    ): List<SniffedSubtitleTrack> = runCatching {
+        val reqBuilder = Request.Builder().url(masterUrl)
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        val body = okHttpClient.newCall(reqBuilder.build()).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            resp.body?.string().orEmpty()
+        }
+        if (!body.contains("#EXT-X-MEDIA") || "TYPE=SUBTITLES" !in body) return emptyList()
+        body.lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("#EXT-X-MEDIA") && "TYPE=SUBTITLES" in it }
+            .mapNotNull { line ->
+                val uri = Regex("""URI="([^"]+)"""").find(line)?.groupValues?.getOrNull(1) ?: return@mapNotNull null
+                val name = Regex("""NAME="([^"]+)"""").find(line)?.groupValues?.getOrNull(1) ?: "ترجمة"
+                val lang = Regex("""LANGUAGE="([^"]+)"""").find(line)?.groupValues?.getOrNull(1)
+                SniffedSubtitleTrack(
+                    label = name,
+                    language = lang,
+                    url = resolveRelativeUrl(masterUrl, uri),
+                    headers = headers,
+                )
+            }
+            .toList()
+    }.getOrDefault(emptyList())
+
+    private fun isMediaStreamCandidate(url: String): Boolean {
+        val lower = url.lowercase()
+        if (isAdOrTrackerUrl(lower) || isSubtitleCandidate(url)) return false
+        val clean = lower.substringBefore('?').substringBefore('#')
+        if (clean.endsWith(".ts") || clean.endsWith(".m4s") || clean.endsWith(".js") || clean.endsWith(".css")) {
+            return false
+        }
+        val directExt = clean.endsWith(".m3u8") ||
             clean.endsWith(".mp4") ||
             clean.endsWith(".mkv") ||
             clean.endsWith(".mpd") ||
             clean.endsWith(".webm")
+        val dynamicStream = ".m3u8" in lower ||
+            ".mp4" in lower ||
+            ".mkv" in lower ||
+            ".mpd" in lower ||
+            "/hls/" in lower ||
+            "/dash/" in lower ||
+            "master.txt" in lower ||
+            "playlist.m3u8" in lower
+        return directExt || dynamicStream
     }
 
     private fun inferQualityLabel(url: String): String {
@@ -435,8 +552,11 @@ class BackgroundEmbedSniffer(
             "720" in lower -> "720p"
             "480" in lower -> "480p"
             "360" in lower -> "360p"
-            ".m3u8" in lower -> "HLS مباشر"
+            ".m3u8" in lower || "/hls/" in lower -> "HLS مباشر"
             ".mp4" in lower -> "MP4 مباشر"
+            ".mkv" in lower -> "MKV مباشر"
+            ".mpd" in lower || "/dash/" in lower -> "DASH مباشر"
+            ".webm" in lower -> "WebM مباشر"
             else -> "فيديو مباشر"
         }
     }
