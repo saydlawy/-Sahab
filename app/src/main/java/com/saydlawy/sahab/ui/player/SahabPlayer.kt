@@ -227,7 +227,7 @@ object SahabPlayer {
 
         val sources = DefaultMediaSourceFactory(appContext, extractors)
             .setDataSourceFactory(dataSourceFactory)
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (isLive) 4 else 3))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (isLive) 6 else 3))
             .apply {
                 if (isLive) {
                     // LIVE-01: never speed up / slow down live playback to chase the live edge.
@@ -249,11 +249,11 @@ object SahabPlayer {
                 .build()
             isLive -> DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                    /* minBufferMs = */ 10_000,
-                    /* maxBufferMs = */ 30_000,
-                    // LIVE-01: fast start with reorder headroom for 50/60fps HEVC/FHD/4K.
-                    /* bufferForPlaybackMs = */ 650,
-                    /* bufferForPlaybackAfterRebufferMs = */ 1_800,
+                    /* minBufferMs = */ 15_000,
+                    /* maxBufferMs = */ 45_000,
+                    // LIVE-01: balanced startup and rebuffer headroom to prevent IPTV stutter loops.
+                    /* bufferForPlaybackMs = */ 2_000,
+                    /* bufferForPlaybackAfterRebufferMs = */ 4_500,
                 )
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .setBackBuffer(0, false)
