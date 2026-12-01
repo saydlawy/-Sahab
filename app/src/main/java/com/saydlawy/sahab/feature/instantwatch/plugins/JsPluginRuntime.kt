@@ -26,8 +26,8 @@ class JsPluginRuntime(private val context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -35,7 +35,7 @@ class JsPluginRuntime(private val context: Context) {
     suspend fun execute(
         plugin: SahabJsPlugin,
         request: JsPluginSearchRequest,
-        timeoutMs: Long = 20_000L,
+        timeoutMs: Long = 25_000L,
     ): JsPluginExecutionResult {
         val baseUrl = plugin.normalizedBaseUrl()
         if (baseUrl.isBlank()) {
@@ -153,7 +153,7 @@ class JsPluginRuntime(private val context: Context) {
         return """<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
 const __ctx = $ctxJson;
-__ctx.fetch = async function(url, headers) {
+__ctx.fetch = function(url, headers) {
   const raw = SahabHost.fetchSync(String(url || ""), headers ? JSON.stringify(headers) : "");
   return JSON.parse(raw);
 };
