@@ -175,7 +175,11 @@ internal fun InlineEmbedSourcesSection(
                         .onFocusChanged { cardFocused = it.isFocused }
                         .clickable {
                             val best = res.qualities.firstOrNull()
-                            if (best != null) onSelectQuality(best) else onOpenInWebView(res)
+                            if (best != null) {
+                                onSelectQuality(best)
+                            } else if (res.embedUrl.isNotBlank()) {
+                                onOpenInWebView(res)
+                            }
                         }
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -271,26 +275,28 @@ internal fun InlineEmbedSourcesSection(
                                     )
                                 }
                             }
-                            var wFocused by remember(res.serverId) { mutableStateOf(false) }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(Palette.CardSurface)
-                                    .border(
-                                        width = if (wFocused) 1.5.dp else 1.dp,
-                                        color = if (wFocused) Palette.FocusCyan else Palette.CardBorderIdle,
-                                        shape = RoundedCornerShape(6.dp),
+                            if (res.embedUrl.isNotBlank()) {
+                                var wFocused by remember(res.serverId) { mutableStateOf(false) }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Palette.CardSurface)
+                                        .border(
+                                            width = if (wFocused) 1.5.dp else 1.dp,
+                                            color = if (wFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                                            shape = RoundedCornerShape(6.dp),
+                                        )
+                                        .onFocusChanged { wFocused = it.isFocused }
+                                        .clickable { onOpenInWebView(res) }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                ) {
+                                    Text(
+                                        text = "Web",
+                                        color = Palette.Text,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
                                     )
-                                    .onFocusChanged { wFocused = it.isFocused }
-                                    .clickable { onOpenInWebView(res) }
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = "Web",
-                                    color = Palette.Text,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                                }
                             }
                         }
                     }

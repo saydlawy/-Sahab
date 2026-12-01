@@ -589,10 +589,12 @@ fun IsolatedPlayerWebView(
                     view.tag = tagKey
                     sniffedUrls.clear()
                     latestNavGuard.allowEmbedOrigin(embedUrl)
-                    if (!latestNavGuard.shouldBlockNavigation(embedUrl, isForMainFrame = true)) {
+                    val blockReason = latestNavGuard.getBlockReason(embedUrl, isForMainFrame = true)
+                    if (blockReason == null) {
                         view.loadUrl(embedUrl)
                     } else {
-                        latestOnError("تم منع تحميل رابط التشغيل لعدم توافقه مع سياسة الأمان.")
+                        val preview = embedUrl.trim().take(80).ifBlank { "(فارغ)" }
+                        latestOnError("تم منع تحميل الرابط: $blockReason\n$preview")
                     }
                 }
             },

@@ -16,9 +16,9 @@ class NavigationGuard(
         policy.allowHost(url)
     }
 
-    fun shouldBlockNavigation(url: String?, isForMainFrame: Boolean): Boolean {
+    fun getBlockReason(url: String?, isForMainFrame: Boolean): String? {
         val target = url?.trim().orEmpty()
-        if (target.isEmpty()) return true
+        if (target.isEmpty()) return "الرابط فارغ (لم تعثر الإضافة على رابط مشاهدة)"
 
         val check = policy.validateUrl(target, requireTrustedHost = isForMainFrame)
         if (!check.isAllowed) {
@@ -27,18 +27,21 @@ class NavigationGuard(
                 else -> SecurityEventType.UNTRUSTED_REDIRECT_BLOCKED
             }
             monitor.record(eventType, check.reason)
-            return true
+            return check.reason
         }
 
         val inspected = inspector.inspect(target, isForMainFrame = isForMainFrame)
         if (!inspected.allowed) {
             monitor.record(SecurityEventType.UNTRUSTED_REDIRECT_BLOCKED, inspected.reason)
-            return true
+            return inspected.reason
         }
 
         monitor.record(SecurityEventType.VIDEO_SOURCE_REVERIFIED, "Verified navigation: ${check.host}")
-        return false
+        return null
     }
+
+    fun shouldBlockNavigation(url: String?, isForMainFrame: Boolean): Boolean =
+        getBlockReason(url, isForMainFrame) != null
 
     /**
      * Returns an empty blocked WebResourceResponse if the request must be blocked,
