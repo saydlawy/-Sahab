@@ -218,7 +218,7 @@ fun TorrentSettingsPanel(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
-                            text = "مفتاح Debrid (Real-Debrid / TorBox)",
+                            text = "مفتاح Debrid (Real-Debrid / TorBox / Deepbrid)",
                             color = Palette.Text,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,

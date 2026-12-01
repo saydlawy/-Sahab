@@ -117,7 +117,8 @@ class TorrentFeatureController(
         return when (cur.engineMode) {
             TorrentEngineMode.TORRSERVER -> torrServerEngine.resolve(candidate, ensureWorkingTorrServer(cur))
             TorrentEngineMode.REAL_DEBRID,
-            TorrentEngineMode.TORBOX -> debridEngine.resolve(candidate, cur)
+            TorrentEngineMode.TORBOX,
+            TorrentEngineMode.DEEPBRID -> debridEngine.resolve(candidate, cur)
             TorrentEngineMode.AUTO -> {
                 if (cur.debridApiKey.isNotBlank()) {
                     debridEngine.resolve(candidate, cur)

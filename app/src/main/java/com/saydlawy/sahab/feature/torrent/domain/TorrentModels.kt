@@ -8,6 +8,7 @@ enum class TorrentEngineMode(val labelAr: String) {
     TORRSERVER("TorrServer (مجاني - محلي أو شبكة)"),
     REAL_DEBRID("Real-Debrid (سحابي فوري)"),
     TORBOX("TorBox (سحابي فوري)"),
+    DEEPBRID("Deepbrid (سحابي فوري)"),
 }
 
 @Serializable

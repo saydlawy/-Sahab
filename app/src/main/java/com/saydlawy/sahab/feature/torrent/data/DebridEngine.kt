@@ -39,6 +39,7 @@ class DebridEngine(
 
         when (settings.engineMode) {
             TorrentEngineMode.TORBOX -> resolveTorBox(hash, candidate.fileIdx, apiKey)
+            TorrentEngineMode.DEEPBRID -> resolveDeepbrid(hash, candidate.fileIdx, apiKey)
             else -> resolveRealDebrid(hash, candidate.fileIdx, apiKey)
         }
     }
@@ -169,6 +170,68 @@ class DebridEngine(
             Triple(id, ext in videoExts, size)
         }.filter { it.second }.maxByOrNull { it.third }?.first
             ?: files.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.intOrNull
+    }
+
+    private suspend fun resolveDeepbrid(
+        hash: String,
+        preferredIdx: Int?,
+        apiKey: String,
+    ): TorrentResolutionResult {
+        val magnet = "magnet:?xt=urn:btih:$hash"
+        val addBody = postForm(
+            url = "https://www.deepbrid.com/api/v1/torrents/add",
+            params = mapOf("magnet" to magnet),
+            apiKey = apiKey,
+        ) ?: return TorrentResolutionResult.Error("فشل الاتصال بـ Deepbrid. تحقق من المفتاح والإنترنت.")
+
+        val addObj = parseObj(addBody)
+        val addErr = addObj?.get("error")?.jsonPrimitive?.intOrNull ?: 0
+        if (addErr == 2) {
+            return TorrentResolutionResult.Error("ميزة التورنت السحابي في Deepbrid تتطلب حساب Premium.")
+        }
+        if (addErr != 0) {
+            val msg = addObj?.get("message")?.jsonPrimitive?.contentOrNull ?: "تعذّر إضافة التورنت إلى Deepbrid."
+            return TorrentResolutionResult.Error(msg)
+        }
+
+        val addedId = addObj?.get("id")?.jsonPrimitive?.contentOrNull
+        var directUrl: String? = null
+        repeat(4) { attempt ->
+            val infoUrl = if (!addedId.isNullOrBlank()) {
+                "https://www.deepbrid.com/api/v1/torrents/info?id=$addedId"
+            } else {
+                "https://www.deepbrid.com/api/v1/torrents/info"
+            }
+            val infoObj = getJson(infoUrl, apiKey)
+            val targetItem = if (!addedId.isNullOrBlank()) {
+                infoObj
+            } else {
+                infoObj?.entries
+                    ?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { num -> num to (v as? JsonObject) } }
+                    ?.filter { it.second != null }
+                    ?.maxByOrNull { it.first }
+                    ?.second
+            }
+            val status = targetItem?.get("status")?.jsonPrimitive?.contentOrNull.orEmpty()
+            val links = targetItem?.get("links")?.jsonArray
+            if (status == "downloaded" && !links.isNullOrEmpty()) {
+                val urls = links.mapNotNull { it.jsonPrimitive.contentOrNull }.filter { it.isNotBlank() }
+                directUrl = if (preferredIdx != null && preferredIdx in urls.indices) {
+                    urls[preferredIdx]
+                } else {
+                    urls.firstOrNull { u -> videoExts.any { ext -> u.substringBefore('?').lowercase().endsWith(".$ext") } }
+                        ?: urls.firstOrNull()
+                }
+                return@repeat
+            }
+            if (status in setOf("error", "dead", "magnet_error", "virus")) return@repeat
+            if (attempt < 3) delay(1500)
+        }
+
+        val streamUrl = directUrl
+            ?: return TorrentResolutionResult.Error("الملف غير جاهز أو غير مخزّن فورياً على Deepbrid. جرّب مصدراً آخر.")
+
+        return TorrentResolutionResult.Ready(streamUrl = streamUrl)
     }
 
     private fun parseObj(body: String): JsonObject? = runCatching {
