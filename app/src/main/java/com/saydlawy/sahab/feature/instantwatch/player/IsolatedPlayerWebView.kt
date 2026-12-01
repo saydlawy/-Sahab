@@ -429,19 +429,21 @@ fun IsolatedPlayerWebView(
                             pathPart.endsWith(".woff2") ||
                             pathPart.endsWith(".vtt") ||
                             pathPart.endsWith(".srt")
+                        val adTokens = listOf(
+                            "google", "doubleclick", "ads", "analytics", "banner", "thumb",
+                            "bonus", "promo", "preroll", "vast", "vpaid", "popads",
+                            "exoclick", "trafficjunky", "llvpn.com", "propellerads",
+                            "monetag", "adsterra", "hilltopads", "clickadu", "sponsor",
+                        )
                         val isVideoStream = !isNonVideoAsset && (
                             lower.contains(".m3u8") ||
                             lower.contains("m3u8?") ||
                             lower.contains("master.txt") ||
                             lower.contains(".mp4") ||
-                            lower.contains(".mpd")
-                        ) &&
-                            !lower.contains("google") &&
-                            !lower.contains("doubleclick") &&
-                            !lower.contains("ads") &&
-                            !lower.contains("analytics") &&
-                            !lower.contains("banner") &&
-                            !lower.contains("thumb")
+                            lower.contains(".mkv") ||
+                            lower.contains(".mpd") ||
+                            lower.contains(".webm")
+                        ) && adTokens.none { lower.contains(it) }
                         if (isVideoStream && reqUrl.startsWith("http") && sniffedUrls.add(reqUrl)) {
                             val hdrs = HashMap<String, String>()
                             request.requestHeaders?.forEach { (k, v) ->
