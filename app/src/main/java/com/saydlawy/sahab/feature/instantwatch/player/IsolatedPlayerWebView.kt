@@ -133,6 +133,8 @@ private const val DOM_AD_CLEANER_JS = """
     if (!el || el === document.body || el === document.documentElement) return true;
     if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return true;
     if (el.querySelector && el.querySelector('video')) return true;
+    var c = ((el.className || '') + ' ' + (el.id || '')).toLowerCase();
+    if (/(vjs-control|jw-controls|plyr__controls|art-controls|dplayer-controller)/.test(c)) return true;
     return false;
   }
   function hideEl(el) {
@@ -156,7 +158,7 @@ private const val DOM_AD_CLEANER_JS = """
         var isAdClass = clsRx.test(cls);
         var isAdText = txt.length > 0 && txt.length < 220 && adRx.test(txt);
         var isFixed = pos === 'fixed';
-        var isHighAbs = pos === 'absolute' && z >= 99;
+        var isHighAbs = pos === 'absolute' && z >= 2;
         var isBlankLinkOverlay = el.tagName === 'A' && (el.target === '_blank' || (el.href && el.href.indexOf(location.host) === -1)) && (isFixed || isHighAbs);
         var hasExternalLinkOrImg = !!(el.querySelector && el.querySelector('a[target="_blank"], img[src*="ad"], img[src*="banner"], img[src*="promo"]'));
         var rect = el.getBoundingClientRect();
@@ -470,6 +472,11 @@ fun IsolatedPlayerWebView(
                         }
                     }
                     return null
+                }
+
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    view?.evaluateJavascript(DOM_AD_CLEANER_JS, null)
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {

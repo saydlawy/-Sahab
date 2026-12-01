@@ -89,6 +89,9 @@ class RequestInspector(
             path.contains("/hls/") || path.contains("/dash/") ||
             accept.contains("video/") || accept.contains("mpegurl")
         ) {
+            if (AD_VIDEO_TOKENS.any { path.contains(it) || query.contains(it) }) {
+                return RequestCategory.AD_OR_TRACKER
+            }
             return RequestCategory.VIDEO_STREAM
         }
 
@@ -117,11 +120,18 @@ class RequestInspector(
             "exoclick", "juicyads", "trafficjunky", "propellerads", "monetag",
             "adsterra", "hilltopads", "clickadu", "galaksion", "adskeeper",
             "mgid", "taboola", "outbrain", "onclick", "acscdn",
+            "imasdk.googleapis", "2mdn.net", "jwpltx", "springserve",
+            "teads", "llvpn", "spotxchange", "innovid", "moatads",
+            "doubleverify", "adsafeprotected",
         )
         private val AD_KEYWORDS = setOf(
             "/popunder", "/popup", "/adserver", "/adclick", "/advert",
             "/banner_ad", "/ad_banner", "/ads/", "/preroll", "/vast",
             "/vpaid", "clickid=", "pop_id=", "ad_type=", "zoneid=",
+        )
+        private val AD_VIDEO_TOKENS = setOf(
+            "bonus", "promo", "preroll", "vast", "vpaid", "advert",
+            "banner", "sponsor", "popunder", "popup", "1xbet", "melbet", "linebet",
         )
     }
 }

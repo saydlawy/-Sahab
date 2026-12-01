@@ -36,7 +36,7 @@ class StreamSecurityPolicy(
             if (trimmed.contains("://")) Uri.parse(trimmed).host else trimmed
         }.getOrNull() ?: trimmed
         val normalized = extracted.lowercase(Locale.US).trimEnd('.')
-        if (normalized.isNotBlank() && !isLocalOrPrivateHost(normalized) && !matchesHostSet(normalized, blockedAdHosts) && adBlockEngine?.isBlocked(normalized) != true) {
+        if (normalized.isNotBlank() && !isLocalOrPrivateHost(normalized)) {
             dynamicTrustedHosts.add(normalized)
         }
     }
@@ -83,7 +83,8 @@ class StreamSecurityPolicy(
             )
         }
 
-        if (matchesHostSet(host, blockedAdHosts) || adBlockEngine?.isBlocked(host) == true || host.contains("flaxfer")) {
+        val isUserAllowedHost = matchesHostSet(host, dynamicTrustedHosts)
+        if (!isUserAllowedHost && (matchesHostSet(host, blockedAdHosts) || adBlockEngine?.isBlocked(host) == true)) {
             return SecurityCheckResult(
                 PolicyVerdict.BLOCK_UNTRUSTED_DOMAIN,
                 "Blocked known ad/redirect host: $host",
