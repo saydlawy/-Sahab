@@ -118,6 +118,40 @@ class BackgroundEmbedSniffer(
         val streams: List<SniffedStream>,
     )
 
+    private fun unwrapEncodedMediaUrl(rawUrl: String): String {
+        var current = rawUrl.trim()
+        repeat(3) {
+            val encodedParam = when {
+                "/vid.php?url=" in current ->
+                    current.substringAfter("/vid.php?url=").substringBefore("&").substringBefore("#")
+                "/vid/?id=" in current ->
+                    current.substringAfter("/vid/?id=").substringBefore("&").substringBefore("#")
+                else -> return current
+            }
+            if (encodedParam.isBlank()) return current
+            val normalized = encodedParam
+                .replace('-', '+')
+                .replace('_', '/')
+            val padded = when (normalized.length % 4) {
+                2 -> "$normalized=="
+                3 -> "$normalized="
+                else -> normalized
+            }
+            val decoded = runCatching {
+                String(android.util.Base64.decode(padded, android.util.Base64.DEFAULT), Charsets.UTF_8).trim()
+            }.getOrNull()
+            if (decoded.isNullOrBlank() || decoded == current) return current
+            current = if (decoded.startsWith("http://") || decoded.startsWith("https://")) {
+                decoded
+            } else {
+                val uri = android.net.Uri.parse(current)
+                val origin = "${uri.scheme ?: "https"}://${uri.host ?: ""}"
+                if (decoded.startsWith("/")) "$origin$decoded" else "$origin/$decoded"
+            }
+        }
+        return current
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun sniffInHiddenWebView(embedUrl: String): RawSniffResult =
         withContext(Dispatchers.Main) {
@@ -148,7 +182,8 @@ class BackgroundEmbedSniffer(
                     val wv = WebView(context.applicationContext)
                     webView = wv
                     securityPolicy.applyIsolatedSettings(wv)
-                    val initialHost = Uri.parse(embedUrl).host?.lowercase().orEmpty()
+                    val targetEmbedUrl = unwrapEncodedMediaUrl(embedUrl)
+                    val initialHost = Uri.parse(targetEmbedUrl).host?.lowercase().orEmpty()
                     wv.settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
@@ -233,16 +268,19 @@ class BackgroundEmbedSniffer(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             val t = view?.title?.trim()?.takeIf { it.isNotBlank() && !it.startsWith("http") }
                             if (t != null) capturedTitle = t
-                            // Mute any media in hidden WebView and block window.open
-                            view?.evaluateJavascript(
-                                "(function(){try{window.open=function(){return null;};document.querySelectorAll('video,audio').forEach(function(m){m.muted=true;m.volume=0;});var v=document.querySelector('video');if(v&&v.play){v.play().catch(function(){});}}catch(e){}})();",
-                                null,
-                            )
+                            val probeJs = "(function(){function clickPlays(doc){if(!doc)return;try{doc.querySelectorAll('video,audio').forEach(function(m){m.muted=true;m.volume=0;if(m.play){m.play().catch(function(){});}});var els=doc.querySelectorAll('.aseed-btn,.play__ico,.vjs-big-play-button,.jw-icon-playback,button,[role=button],a');var clicked=0;for(var i=0;i<els.length&&clicked<4;i++){var el=els[i];var lbl=((el.getAttribute('aria-label')||'')+' '+(el.getAttribute('title')||'')+' '+(el.className||'')).toLowerCase();if(el.matches('.aseed-btn,.play__ico,.vjs-big-play-button,.jw-icon-playback')||lbl.indexOf('play')!==-1){if(typeof el.click==='function'){el.click();clicked++;}}}var fs=doc.querySelectorAll('iframe');for(var j=0;j<fs.length;j++){try{if(fs[j].contentDocument)clickPlays(fs[j].contentDocument);}catch(_){}}}catch(_){}}try{window.open=function(){return null;};docRemove(document);clickPlays(document);}catch(_){}function docRemove(d){try{d.querySelectorAll('.xmspog,.art-notice-inner,[class*=ad-overlay],[class*=popunder]').forEach(function(n){n.remove();});}catch(_){}}})();"
+                            view?.evaluateJavascript(probeJs, null)
+                            mainHandler.postDelayed({
+                                if (!finished) webView?.evaluateJavascript(probeJs, null)
+                            }, 1_500L)
+                            mainHandler.postDelayed({
+                                if (!finished) webView?.evaluateJavascript(probeJs, null)
+                            }, 3_500L)
                         }
                     }
 
                     cont.invokeOnCancellation { finishNow() }
-                    wv.loadUrl(embedUrl)
+                    wv.loadUrl(targetEmbedUrl)
                 } catch (_: Throwable) {
                     finishNow()
                 }
