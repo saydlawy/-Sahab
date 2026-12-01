@@ -49,7 +49,7 @@ class TorrServerEngine(
         }.toString()
 
         var isSilo = true
-        var addResponse = executePost("$baseUrl/api/torrents", siloPayload, headers)
+        var (addResponse, lastError) = executePost("$baseUrl/api/torrents", siloPayload, headers)
         if (addResponse == null) {
             isSilo = false
             val classicPayload = buildJsonObject {
@@ -58,10 +58,14 @@ class TorrServerEngine(
                 put("title", candidate.rawTitle.take(120))
                 put("save_to_db", false)
             }.toString()
-            addResponse = executePost("$baseUrl/torrents", classicPayload, headers)
+            val classicResult = executePost("$baseUrl/torrents", classicPayload, headers)
+            addResponse = classicResult.first
+            lastError = classicResult.second ?: lastError
         }
         val body = addResponse
-            ?: return@withContext TorrentResolutionResult.Error("تعذّر الاتصال بـ TorrServer على $baseUrl")
+            ?: return@withContext TorrentResolutionResult.Error(
+                "تعذّر الاتصال بـ TorrServer على $baseUrl" + (lastError?.let { " ($it)" } ?: ""),
+            )
 
         val resolvedHash = extractHash(body) ?: hash
         val fileIndex = resolveFileIndex(body, candidate.fileIdx, isSilo)
@@ -162,15 +166,23 @@ class TorrServerEngine(
         return mapOf("Authorization" to Credentials.basic(settings.torrServerUser, settings.torrServerPass))
     }
 
-    private fun executePost(url: String, payload: String, headers: Map<String, String>): String? = runCatching {
-        val reqBuilder = Request.Builder()
-            .url(url)
-            .post(payload.toRequestBody(jsonMedia))
-        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
-        client.newCall(reqBuilder.build()).execute().use { resp ->
-            if (!resp.isSuccessful) null else resp.body?.string()
+    private fun executePost(url: String, payload: String, headers: Map<String, String>): Pair<String?, String?> {
+        return try {
+            val reqBuilder = Request.Builder()
+                .url(url)
+                .post(payload.toRequestBody(jsonMedia))
+            headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+            client.newCall(reqBuilder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    null to "HTTP ${resp.code}"
+                } else {
+                    (resp.body?.string() ?: "") to null
+                }
+            }
+        } catch (e: Exception) {
+            null to (e.javaClass.simpleName + (e.message?.take(60)?.let { ": $it" } ?: ""))
         }
-    }.getOrNull()
+    }
 
     private fun executeDelete(url: String, headers: Map<String, String>): Boolean = runCatching {
         val reqBuilder = Request.Builder()

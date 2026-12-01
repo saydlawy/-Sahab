@@ -14,12 +14,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class TorrServerDiscovery(
-    client: OkHttpClient,
+    @Suppress("UNUSED_PARAMETER") client: OkHttpClient,
 ) {
-    private val fastClient = client.newBuilder()
-        .connectTimeout(350, TimeUnit.MILLISECONDS)
-        .readTimeout(450, TimeUnit.MILLISECONDS)
-        .callTimeout(600, TimeUnit.MILLISECONDS)
+    // Dedicated client without RetryInterceptor or shared disk cache for fast, reliable LAN probing.
+    private val fastClient = OkHttpClient.Builder()
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 64
+        })
+        .connectTimeout(900, TimeUnit.MILLISECONDS)
+        .readTimeout(1_200, TimeUnit.MILLISECONDS)
+        .callTimeout(1_500, TimeUnit.MILLISECONDS)
         .build()
 
     suspend fun findWorkingServer(
@@ -58,7 +63,7 @@ class TorrServerDiscovery(
         val found = AtomicReference<String?>(null)
         for (prefix in prefixes) {
             val candidates = (1..254).map { host -> "http://$prefix.$host:$port" }
-            for (batch in candidates.chunked(32)) {
+            for (batch in candidates.chunked(48)) {
                 if (found.get() != null) return@coroutineScope found.get()
                 batch.map { url ->
                     async(Dispatchers.IO) {
