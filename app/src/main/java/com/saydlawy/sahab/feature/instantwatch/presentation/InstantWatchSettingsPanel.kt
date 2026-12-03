@@ -148,7 +148,7 @@ fun InstantWatchSettingsPanel(
             subtitle = "تشغيل مباشر لملفات MKV ومزامنة المفتاح مع Firebase",
             badge = if (driveCount > 0) "$driveCount" else null,
         ) {
-            SettingToggleRow("تفعيل مصدر Google Drive", driveEnabled) { driveEnabled = it }
+            SettingToggleRow("تفعيل مصدر Google Drive", "تشغيل مباشر من مجلدات Google Drive", driveEnabled) { driveEnabled = it }
             OutlinedTextField(value = driveApiKey, onValueChange = { driveApiKey = it }, label = { Text("Google Drive API Key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = driveMoviesFolder, onValueChange = { driveMoviesFolder = it }, label = { Text("معرّف أو رابط مجلد الأفلام") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = driveSeriesFolder, onValueChange = { driveSeriesFolder = it }, label = { Text("معرّف أو رابط مجلد المسلسلات") }, singleLine = true, modifier = Modifier.fillMaxWidth())

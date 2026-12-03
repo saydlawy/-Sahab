@@ -162,7 +162,7 @@ class SyncCoordinator(private val container: AppContainer) {
             val iwRes = container.userSyncService.fetchInstantWatchConfig()
             if (iwRes is CloudFetchResult.Success) {
                 val cfg = iwRes.data
-                val iwPrefs = InstantWatchPreferences(context)
+                val iwPrefs = InstantWatchPreferences(container.appContext)
                 if (cfg.driveApiKey.isNotBlank() || cfg.driveMoviesFolderId.isNotBlank() || cfg.driveSeriesFolderId.isNotBlank()) {
                     iwPrefs.setDriveConfig(
                         enabled = cfg.driveEnabled,

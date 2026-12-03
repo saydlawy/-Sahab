@@ -664,7 +664,6 @@ fun InstantWatchScreen(
                                 releaseHint = drv.fileName,
                             )
                         )
-                        navigateTo(InstantWatchRoute.Player)
                     }
                 },
                 torrentStreams = torrentStreams,

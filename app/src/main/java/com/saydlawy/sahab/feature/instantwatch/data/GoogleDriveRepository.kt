@@ -229,8 +229,8 @@ class GoogleDriveRepository(
         private const val FOLDER_MIME = "application/vnd.google-apps.folder"
         private val VIDEO_EXTS = setOf("mkv", "mp4", "avi", "mov", "m4v", "webm", "ts", "m2ts")
         private val SUB_EXTS = setOf("srt", "vtt", "ass")
-        private val YEAR_REGEX = Regex("(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)")
-        private val SE_REGEX = Regex("[Ss](\d{1,2})[.\s_-]*[Ee](\d{1,2})|(\d{1,2})x(\d{1,2})")
+        private val YEAR_REGEX = Regex("""(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)""")
+        private val SE_REGEX = Regex("""[Ss](\d{1,2})[.\s_-]*[Ee](\d{1,2})|(\d{1,2})x(\d{1,2})""")
 
         fun buildMediaUrl(fileId: String, apiKey: String): String =
             "https://www.googleapis.com/drive/v3/files/$fileId?alt=media&key=$apiKey"
@@ -271,12 +271,12 @@ class GoogleDriveRepository(
         internal fun normalizeTitle(raw: String): String {
             val noExt = raw.substringBeforeLast('.')
             val cleaned = noExt
-                .replace(Regex("[._\-]+"), " ")
-                .replace(Regex("\b(2160p|1080p|720p|480p|4k|bluray|webrip|web-dl|webdl|hdtv|x264|x265|hevc|aac|ac3|dts|hdr|10bit)\b", RegexOption.IGNORE_CASE), " ")
+                .replace(Regex("""[._\-]+"""), " ")
+                .replace(Regex("""\b(2160p|1080p|720p|480p|4k|bluray|webrip|web-dl|webdl|hdtv|x264|x265|hevc|aac|ac3|dts|hdr|10bit)\b""", RegexOption.IGNORE_CASE), " ")
                 .replace(SE_REGEX, " ")
                 .replace(YEAR_REGEX, " ")
-                .replace(Regex("[^\p{L}\p{N}\s]"), " ")
-                .replace(Regex("\s+"), " ")
+                .replace(Regex("""[^\p{L}\p{N}\s]"""), " ")
+                .replace(Regex("""\s+"""), " ")
                 .trim()
                 .lowercase(Locale.US)
             return cleaned

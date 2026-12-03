@@ -64,7 +64,7 @@ import java.util.concurrent.TimeUnit
 
 class AppContainer(context: Context) {
 
-    private val appContext = context.applicationContext
+    val appContext = context.applicationContext
     val prefs = Prefs(context)
     val diskCache = DiskCache(context)
     val gemini by lazy { com.saydlawy.sahab.data.ai.GeminiStoryService(client) }
