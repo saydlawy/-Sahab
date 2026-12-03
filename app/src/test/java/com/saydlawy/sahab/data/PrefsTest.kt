@@ -84,24 +84,30 @@ class PrefsTest {
     }
 
     @Test
-    fun favoritesFlow_deduplicatesIdenticalUnrelatedDataStoreWrites() = runTest {
+    fun favoritesFlow_deduplicatesIdenticalUnrelatedDataStoreWrites() = kotlinx.coroutines.runBlocking {
         val fakeSecure = InMemorySharedPreferences()
+        val dsScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
         val ds = PreferenceDataStoreFactory.create(
-            scope = backgroundScope,
+            scope = dsScope,
             produceFile = { File(tempFolder.root, "prefs_distinct.preferences_pb") },
         )
         val prefs = Prefs(context = null, secureStoreOverride = fakeSecure, dataStoreOverride = ds)
         val emissions = mutableListOf<List<FavItem>>()
+        val firstEmitted = kotlinx.coroutines.CompletableDeferred<Unit>()
         val job = launch {
-            prefs.favorites.collect { emissions.add(it) }
+            prefs.favorites.collect {
+                emissions.add(it)
+                firstEmitted.complete(Unit)
+            }
         }
-        advanceUntilIdle()
+        kotlinx.coroutines.withTimeout(3_000) { firstEmitted.await() }
         prefs.setShowRecents(false)
         prefs.setShowRecents(true)
-        advanceUntilIdle()
+        kotlinx.coroutines.delay(150)
         // Unrelated preference writes must not re-emit identical favorite lists.
-        assertEquals(1, emissions.distinct().size)
+        assertEquals(1, emissions.size)
         job.cancel()
+        dsScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
     private class InMemorySharedPreferences : SharedPreferences {
