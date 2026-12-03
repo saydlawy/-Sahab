@@ -246,11 +246,10 @@ class GoogleDriveRepository(
             DriveStreamCandidate(
                 fileId = f.fileId,
                 fileName = f.fileName,
-                folderName = f.folderName,
+                qualityLabel = extractQualityLabel(f.fileName),
                 streamUrl = buildMediaUrl(f.fileId, apiKey),
-                sizeBytes = f.sizeBytes,
-                subtitleFileId = f.subtitleFileId,
                 subtitleUrl = f.subtitleFileId?.let { buildMediaUrl(it, apiKey) },
+                sizeBytes = f.sizeBytes,
             )
         }
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.feature.instantwatch.data.InstantDiscoverFeed
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
@@ -846,8 +847,8 @@ fun InstantWatchScreen(
                                         ) {
                                             Column(Modifier.padding(10.dp)) {
                                                 Text(drv.fileName, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                                if (drv.folderName.isNotBlank()) {
-                                                    Text(drv.folderName, color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
+                                                if (drv.qualityLabel.isNotBlank()) {
+                                                    Text(drv.qualityLabel, color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
                                                 }
                                             }
                                         }
