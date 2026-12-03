@@ -426,19 +426,25 @@ fun InstantWatchScreen(
 
     when (val r = route) {
         is InstantWatchRoute.SearchResults -> {
-            SearchResultsScreen(
-                query = r.query,
-                results = r.items,
-                people = r.people,
-                onSelect = { handleMediaSelected(it) },
-                onSelectPerson = { pid, pname ->
-                    navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(pid, pname)))
-                },
-                addonResults = r.addonResults,
-                onSelectAddonItem = { handleAddonItemSelected(it) },
-                onBack = { navigateBack() },
-                modifier = modifier,
-            )
+            Column(modifier = modifier.fillMaxSize().background(Palette.CinematicBg)) {
+                com.saydlawy.sahab.ui.components.SahabTopBar(
+                    current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+                    onBack = { navigateBack() },
+                )
+                SearchResultsScreen(
+                    query = r.query,
+                    results = r.items,
+                    people = r.people,
+                    onSelect = { handleMediaSelected(it) },
+                    onSelectPerson = { pid, pname ->
+                        navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(pid, pname)))
+                    },
+                    addonResults = r.addonResults,
+                    onSelectAddonItem = { handleAddonItemSelected(it) },
+                    onBack = { navigateBack() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
             return
         }
         is InstantWatchRoute.Details -> {
@@ -604,6 +610,16 @@ fun InstantWatchScreen(
             var driveStreams by remember(r.item.contentKey) {
                 mutableStateOf<List<DriveStreamCandidate>>(emptyList())
             }
+            var showDrivePicker by remember(r.item.contentKey) { mutableStateOf(false) }
+            var drivePickerQuery by remember(r.item.contentKey) { mutableStateOf("") }
+            var drivePickerResults by remember(r.item.contentKey) {
+                mutableStateOf<List<DriveStreamCandidate>>(emptyList())
+            }
+            LaunchedEffect(showDrivePicker, drivePickerQuery) {
+                if (showDrivePicker) {
+                    drivePickerResults = sessionManager.googleDriveRepository.searchIndexedFiles(drivePickerQuery)
+                }
+            }
 
             fun openUnifiedSources(
                 item: InstantMediaItem,
@@ -611,7 +627,19 @@ fun InstantWatchScreen(
                 episode: Int?,
             ) {
                 scope.launch {
-                    driveStreams = sessionManager.googleDriveRepository.findStreamsFor(item, season, episode)
+                    val extras = listOf(r.item.title, r.item.originalTitle)
+                    var found = sessionManager.googleDriveRepository.findStreamsFor(
+                        item, season, episode, extraTitles = extras
+                    )
+                    if (found.isEmpty()) {
+                        val enTitle = sessionManager.tmdbRepository.getEnglishTitle(item.tmdbId, item.mediaType)
+                        if (!enTitle.isNullOrBlank()) {
+                            found = sessionManager.googleDriveRepository.findStreamsFor(
+                                item, season, episode, extraTitles = extras + enTitle
+                            )
+                        }
+                    }
+                    driveStreams = found
                 }
                 loadEmbedSources(item, season, episode)
                 loadTorrentSources(item, season, episode)
@@ -625,7 +653,12 @@ fun InstantWatchScreen(
                 r.item.title
             }
 
-            InstantMediaDetailScreen(
+            Column(modifier = modifier.fillMaxSize().background(Palette.CinematicBg)) {
+                com.saydlawy.sahab.ui.components.SahabTopBar(
+                    current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+                    onBack = { navigateBack() },
+                )
+                InstantMediaDetailScreen(
                 initialItem = r.item,
                 tmdbRepository = sessionManager.tmdbRepository,
                 onPlayMovie = { openUnifiedSources(it, null, null) },
@@ -649,6 +682,7 @@ fun InstantWatchScreen(
                 showInlineTorrentSources = activeTarget != null,
                 torrentHeaderLabel = inlineHeader,
                 driveStreams = driveStreams,
+                onOpenDriveLibrary = { showDrivePicker = true },
                 onSelectDriveStream = { drv ->
                     val target = activeTarget ?: return@InstantMediaDetailScreen
                     val (tItem, tSeason, tEp) = target
@@ -762,18 +796,89 @@ fun InstantWatchScreen(
                     resolvingTorrentId = null
                     navigateBack()
                 },
-                modifier = modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
+            }
+            if (showDrivePicker) {
+                AlertDialog(
+                    onDismissRequest = { showDrivePicker = false },
+                    containerColor = Palette.CinematicBg,
+                    title = { Text("مكتبة Google Drive", color = Palette.Text, fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = drivePickerQuery,
+                                onValueChange = { drivePickerQuery = it },
+                                singleLine = true,
+                                placeholder = { Text("ابحث باسم الفيلم أو المجلد...", color = Palette.TextDim) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (drivePickerResults.isEmpty()) {
+                                Text("لا توجد ملفات مطابقة في الفهرس.", color = Palette.TextDim, fontSize = 13.sp)
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    items(drivePickerResults, key = { it.fileId }) { drv ->
+                                        Surface(
+                                            onClick = {
+                                                showDrivePicker = false
+                                                val target = activeTarget ?: Triple(r.item, null, null)
+                                                val (tItem, tSeason, tEp) = target
+                                                scope.launch {
+                                                    val resumePos = sessionManager.orchestrator.getResumePositionMs(tItem.contentKey, tSeason, tEp)
+                                                    sessionManager.startSession(
+                                                        ActivePlaybackSession(
+                                                            item = tItem,
+                                                            seasonNumber = tSeason,
+                                                            episodeNumber = tEp,
+                                                            source = ResolvedPlaybackSource.NativeMedia3(streamUrl = drv.streamUrl),
+                                                            resumePositionMs = resumePos,
+                                                            releaseHint = drv.fileName,
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = Palette.Glass,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Column(Modifier.padding(10.dp)) {
+                                                Text(drv.fileName, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                                if (drv.folderName.isNotBlank()) {
+                                                    Text(drv.folderName, color = Palette.TextDim, fontSize = 11.sp, maxLines = 1)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showDrivePicker = false }) {
+                            Text("إغلاق", color = Palette.Text)
+                        }
+                    },
+                )
+            }
             return
         }
         is InstantWatchRoute.Browse -> {
-            InstantBrowseScreen(
-                target = r.target,
-                tmdbRepository = sessionManager.tmdbRepository,
-                onSelectItem = { navigateTo(InstantWatchRoute.Details(it))},
-                onBack = { navigateBack() },
-                modifier = modifier,
-            )
+            Column(modifier = modifier.fillMaxSize().background(Palette.CinematicBg)) {
+                com.saydlawy.sahab.ui.components.SahabTopBar(
+                    current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+                    onBack = { navigateBack() },
+                )
+                InstantBrowseScreen(
+                    target = r.target,
+                    tmdbRepository = sessionManager.tmdbRepository,
+                    onSelectItem = { navigateTo(InstantWatchRoute.Details(it))},
+                    onBack = { navigateBack() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
             return
         }
         InstantWatchRoute.Home -> Unit
@@ -788,6 +893,10 @@ fun InstantWatchScreen(
             .fillMaxSize()
             .background(Palette.CinematicBg),
     ) {
+        com.saydlawy.sahab.ui.components.SahabTopBar(
+            current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+            onBack = onBack,
+        )
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().weight(1f),

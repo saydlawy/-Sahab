@@ -62,6 +62,7 @@ internal fun InstantMediaDetailScreen(
     onRetryTorrentSources: () -> Unit = {},
     driveStreams: List<DriveStreamCandidate> = emptyList(),
     onSelectDriveStream: (DriveStreamCandidate) -> Unit = {},
+    onOpenDriveLibrary: (() -> Unit)? = null,
     embedProbeResults: List<EmbedServerProbeResult> = emptyList(),
     isEmbedProbing: Boolean = false,
     hasConfiguredEmbedServers: Boolean = false,
@@ -329,6 +330,28 @@ internal fun InstantMediaDetailScreen(
                         onSelect = onSelectDriveStream,
                         horizontalPad = horizontalPad,
                     )
+                }
+            }
+            if (onOpenDriveLibrary != null) {
+                item(key = "inline_drive_manual_picker") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenDriveLibrary,
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text(
+                                text = "📂 اختيار يدوي من مكتبة Drive",
+                                color = Palette.Text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
             item(key = "inline_torrent_sources") {

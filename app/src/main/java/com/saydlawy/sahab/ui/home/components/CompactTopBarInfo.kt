@@ -23,7 +23,10 @@ import com.saydlawy.sahab.ui.components.Ic
 import com.saydlawy.sahab.ui.components.rememberNow
 import com.saydlawy.sahab.ui.theme.Palette
 import com.saydlawy.sahab.util.formatNowMillis
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun CompactTopBarInfo(modifier: Modifier = Modifier) {
@@ -35,8 +38,14 @@ fun CompactTopBarInfo(modifier: Modifier = Modifier) {
         container.weather.refreshIfNeeded()
     }
 
-    val timeStr = remember(now) {
-        formatNowMillis(now, "hh:mm a", Locale.forLanguageTag("ar"))
+    val timeStr = remember(now, weather.timezoneId) {
+        val sdf = SimpleDateFormat("hh:mm a", Locale.forLanguageTag("ar"))
+        sdf.timeZone = if (weather.timezoneId.isNotBlank()) {
+            TimeZone.getTimeZone(weather.timezoneId)
+        } else {
+            TimeZone.getDefault()
+        }
+        sdf.format(Date(now))
     }
 
     val (weatherIcon, weatherTint) = when (weather.condition) {

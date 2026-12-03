@@ -278,6 +278,11 @@ fun SahabTopBar(
                         compact = compact,
                         modifier = Modifier.align(Alignment.Center),
                     )
+                    if (com.saydlawy.sahab.ui.LocalIsTv.current) {
+                        com.saydlawy.sahab.ui.home.components.CompactTopBarInfo(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    }
                 }
             }
 

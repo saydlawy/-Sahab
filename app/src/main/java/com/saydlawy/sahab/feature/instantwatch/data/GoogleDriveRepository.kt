@@ -95,6 +95,7 @@ class GoogleDriveRepository(
         item: InstantMediaItem,
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
+        extraTitles: List<String> = emptyList(),
     ): List<DriveStreamCandidate> = withContext(Dispatchers.IO) {
         val cfg = preferences.settings.value
         val apiKey = cfg.driveApiKey.trim()
@@ -104,7 +105,7 @@ class GoogleDriveRepository(
         val candidates = driveDao.getByType(typeKey)
         if (candidates.isEmpty()) return@withContext emptyList()
 
-        val targets = listOfNotNull(item.originalTitle, item.title)
+        val targets = (listOfNotNull(item.originalTitle, item.title) + extraTitles)
             .map { normalizeTitle(it) }
             .filter { it.length >= 2 }
             .distinct()
@@ -223,6 +224,35 @@ class GoogleDriveRepository(
             pageToken = parsed.nextPageToken
         } while (!pageToken.isNullOrBlank())
         return all
+    }
+
+    suspend fun searchIndexedFiles(query: String): List<DriveStreamCandidate> = withContext(Dispatchers.IO) {
+        val cfg = preferences.settings.value
+        val apiKey = cfg.driveApiKey.trim()
+        if (apiKey.isBlank()) return@withContext emptyList()
+        val all = driveDao.getAll()
+        val q = query.trim().lowercase(Locale.US)
+        val filtered = if (q.isBlank()) {
+            all
+        } else {
+            val qNorm = normalizeTitle(q)
+            all.filter { f ->
+                f.fileName.lowercase(Locale.US).contains(q) ||
+                    f.folderName.lowercase(Locale.US).contains(q) ||
+                    (qNorm.isNotBlank() && f.normalizedTitle.contains(qNorm))
+            }
+        }
+        filtered.take(60).map { f ->
+            DriveStreamCandidate(
+                fileId = f.fileId,
+                fileName = f.fileName,
+                folderName = f.folderName,
+                streamUrl = buildMediaUrl(f.fileId, apiKey),
+                sizeBytes = f.sizeBytes,
+                subtitleFileId = f.subtitleFileId,
+                subtitleUrl = f.subtitleFileId?.let { buildMediaUrl(it, apiKey) },
+            )
+        }
     }
 
     companion object {

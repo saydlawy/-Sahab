@@ -533,6 +533,17 @@ class TmdbRepository(
         )
     }
 
+    suspend fun getEnglishTitle(tmdbId: Int, type: InstantMediaType): String? = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank() || tmdbId <= 0) return@withContext null
+        val url = "https://api.themoviedb.org/3/${type.apiValue}/$tmdbId".toHttpUrl().newBuilder()
+            .addQueryParameter("api_key", apiKey)
+            .addQueryParameter("language", "en-US")
+            .build()
+        val body = executeGet(url.toString()) ?: return@withContext null
+        val dto = runCatching { json.decodeFromString<DetailDto>(body) }.getOrNull() ?: return@withContext null
+        (dto.title ?: dto.name)?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun resolveByNumericId(tmdbId: Int): List<InstantMediaItem> = withContext(Dispatchers.IO) {
         val results = mutableListOf<InstantMediaItem>()
         getDetails(tmdbId, InstantMediaType.MOVIE)?.let { results.add(it) }

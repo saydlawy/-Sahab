@@ -40,6 +40,7 @@ data class WeatherData(
     val conditionText: String = "صافٍ",
     val isDay: Boolean = true,
     val isLoaded: Boolean = false,
+    val timezoneId: String = "",
 )
 
 class WeatherService(
@@ -172,6 +173,7 @@ class WeatherService(
                         conditionText = text,
                         isDay = isDay,
                         isLoaded = true,
+                        timezoneId = parsed.timezone.orEmpty(),
                     )
 
                     _weather.value = data
@@ -244,6 +246,7 @@ class WeatherService(
     @Serializable
     private data class OpenMeteoResponse(
         val current: OpenMeteoCurrentDto? = null,
+        val timezone: String? = null,
     )
 
     @Serializable
@@ -318,7 +321,8 @@ class WeatherService(
         val text = store.getString("cached_text", "صافٍ") ?: "صافٍ"
         val isDay = store.getBoolean("cached_is_day", true)
         val loaded = store.getBoolean("cached_loaded", false)
-        return WeatherData(temp, city, cond, text, isDay, loaded)
+        val tz = store.getString("cached_tz", "") ?: ""
+        return WeatherData(temp, city, cond, text, isDay, loaded, tz)
     }
 
     private fun saveCachedWeather(data: WeatherData) {
@@ -329,6 +333,7 @@ class WeatherService(
             ?.putString("cached_text", data.conditionText)
             ?.putBoolean("cached_is_day", data.isDay)
             ?.putBoolean("cached_loaded", true)
+            ?.putString("cached_tz", data.timezoneId)
             ?.apply()
     }
 }
