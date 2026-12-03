@@ -21,6 +21,10 @@ data class InstantWatchSettings(
     val externalSource: String = SOURCE_VIDLINK,
     val subdlApiKey: String = "",
     val openSubtitlesApiKey: String = "",
+    val driveEnabled: Boolean = false,
+    val driveApiKey: String = "",
+    val driveMoviesFolderId: String = "",
+    val driveSeriesFolderId: String = "",
 ) {
     companion object {
         const val SOURCE_VIDLINK = "VidLink"
@@ -153,6 +157,21 @@ class InstantWatchPreferences(context: Context) {
         _settings.value = readSettings()
     }
 
+    fun setDriveConfig(
+        enabled: Boolean,
+        apiKey: String,
+        moviesFolder: String,
+        seriesFolder: String,
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_DRIVE_ENABLED, enabled)
+            .putString(KEY_DRIVE_API_KEY, apiKey.trim())
+            .putString(KEY_DRIVE_MOVIES_FOLDER, extractDriveFolderId(moviesFolder))
+            .putString(KEY_DRIVE_SERIES_FOLDER, extractDriveFolderId(seriesFolder))
+            .apply()
+        _settings.value = readSettings()
+    }
+
     private fun readSettings(): InstantWatchSettings = InstantWatchSettings(
         enabled = prefs.getBoolean(KEY_ENABLED, true),
         securityProtectionAlwaysOn = true,
@@ -162,6 +181,10 @@ class InstantWatchPreferences(context: Context) {
             ?: InstantWatchSettings.SOURCE_VIDLINK,
         subdlApiKey = prefs.getString(KEY_SUBDL_API, "") ?: "",
         openSubtitlesApiKey = prefs.getString(KEY_OPENSUB_API, "") ?: "",
+        driveEnabled = prefs.getBoolean(KEY_DRIVE_ENABLED, false),
+        driveApiKey = prefs.getString(KEY_DRIVE_API_KEY, "") ?: "",
+        driveMoviesFolderId = prefs.getString(KEY_DRIVE_MOVIES_FOLDER, "") ?: "",
+        driveSeriesFolderId = prefs.getString(KEY_DRIVE_SERIES_FOLDER, "") ?: "",
     )
 
     fun saveCustomWatchlist(list: InstantCustomWatchlist) {
@@ -295,6 +318,18 @@ class InstantWatchPreferences(context: Context) {
         private const val KEY_EXTERNAL_SOURCE = "external_source"
         private const val KEY_SUBDL_API = "subdl_api_key"
         private const val KEY_OPENSUB_API = "opensubtitles_api_key"
+        private const val KEY_DRIVE_ENABLED = "drive_enabled"
+        private const val KEY_DRIVE_API_KEY = "drive_api_key"
+        private const val KEY_DRIVE_MOVIES_FOLDER = "drive_movies_folder_id"
+        private const val KEY_DRIVE_SERIES_FOLDER = "drive_series_folder_id"
+
+        fun extractDriveFolderId(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            val match = Regex("/folders/([a-zA-Z0-9_-]+)").find(trimmed)
+                ?: Regex("[?&]id=([a-zA-Z0-9_-]+)").find(trimmed)
+            return match?.groupValues?.getOrNull(1) ?: trimmed
+        }
         private const val KEY_CUSTOM_WATCHLISTS = "custom_watchlists_json"
         private const val KEY_EMBED_SERVERS = "custom_embed_servers_json"
         private const val KEY_JS_PLUGINS = "custom_js_plugins_json"

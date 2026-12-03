@@ -11,6 +11,11 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import com.saydlawy.sahab.feature.instantwatch.local.InstantTmdbDao
+import com.saydlawy.sahab.feature.instantwatch.local.InstantTmdbItemEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 enum class InstantMediaType(val apiValue: String) {
@@ -45,12 +50,17 @@ data class InstantDiscoverFeed(
     val latestMovies: List<InstantMediaItem> = emptyList(),
     val latestTv: List<InstantMediaItem> = emptyList(),
     val trendingAll: List<InstantMediaItem> = emptyList(),
+    val trendingToday: List<InstantMediaItem> = emptyList(),
     val topRatedMovies: List<InstantMediaItem> = emptyList(),
+    val topRatedTv: List<InstantMediaItem> = emptyList(),
+    val popularAnime: List<InstantMediaItem> = emptyList(),
+    val arabicContent: List<InstantMediaItem> = emptyList(),
 )
 
 class TmdbRepository(
     private val client: OkHttpClient,
     internal val apiKey: String,
+    private val tmdbDao: InstantTmdbDao? = null,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -67,23 +77,80 @@ class TmdbRepository(
 
     suspend fun loadDiscoverFeed(forceRefresh: Boolean = false): InstantDiscoverFeed = coroutineScope {
         if (apiKey.isBlank()) return@coroutineScope InstantDiscoverFeed()
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val latestMoviesDef = async {
-            fetchListCached("movie/now_playing", InstantMediaType.MOVIE, forceRefresh)
+            fetchListCached(
+                sectionKey = "latest_movies",
+                endpoint = "discover/movie",
+                fixedType = InstantMediaType.MOVIE,
+                forceRefresh = forceRefresh,
+                extraParams = mapOf(
+                    "sort_by" to "primary_release_date.desc",
+                    "primary_release_date.lte" to today,
+                    "vote_count.gte" to "25",
+                ),
+            )
         }
         val latestTvDef = async {
-            fetchListCached("tv/on_the_air", InstantMediaType.TV, forceRefresh)
+            fetchListCached(
+                sectionKey = "latest_tv",
+                endpoint = "discover/tv",
+                fixedType = InstantMediaType.TV,
+                forceRefresh = forceRefresh,
+                extraParams = mapOf(
+                    "sort_by" to "first_air_date.desc",
+                    "first_air_date.lte" to today,
+                    "vote_count.gte" to "15",
+                ),
+            )
         }
-        val trendingDef = async {
-            fetchListCached("trending/all/week", null, forceRefresh)
+        val trendingWeekDef = async {
+            fetchListCached("trending_week", "trending/all/week", null, forceRefresh)
         }
-        val topRatedDef = async {
-            fetchListCached("movie/top_rated", InstantMediaType.MOVIE, forceRefresh)
+        val trendingDayDef = async {
+            fetchListCached("trending_day", "trending/all/day", null, forceRefresh)
+        }
+        val topRatedMoviesDef = async {
+            fetchListCached("top_rated_movies", "movie/top_rated", InstantMediaType.MOVIE, forceRefresh)
+        }
+        val topRatedTvDef = async {
+            fetchListCached("top_rated_tv", "tv/top_rated", InstantMediaType.TV, forceRefresh)
+        }
+        val animeDef = async {
+            fetchListCached(
+                sectionKey = "popular_anime",
+                endpoint = "discover/tv",
+                fixedType = InstantMediaType.TV,
+                forceRefresh = forceRefresh,
+                extraParams = mapOf(
+                    "with_genres" to "16",
+                    "with_original_language" to "ja",
+                    "sort_by" to "popularity.desc",
+                ),
+            )
+        }
+        val arabicDef = async {
+            fetchListCached(
+                sectionKey = "arabic_movies",
+                endpoint = "discover/movie",
+                fixedType = InstantMediaType.MOVIE,
+                forceRefresh = forceRefresh,
+                extraParams = mapOf(
+                    "with_original_language" to "ar",
+                    "sort_by" to "primary_release_date.desc",
+                    "primary_release_date.lte" to today,
+                ),
+            )
         }
         InstantDiscoverFeed(
             latestMovies = latestMoviesDef.await(),
             latestTv = latestTvDef.await(),
-            trendingAll = trendingDef.await(),
-            topRatedMovies = topRatedDef.await(),
+            trendingAll = trendingWeekDef.await(),
+            trendingToday = trendingDayDef.await(),
+            topRatedMovies = topRatedMoviesDef.await(),
+            topRatedTv = topRatedTvDef.await(),
+            popularAnime = animeDef.await(),
+            arabicContent = arabicDef.await(),
         )
     }
 
@@ -114,24 +181,70 @@ class TmdbRepository(
     }
 
     private suspend fun fetchListCached(
+        sectionKey: String,
         endpoint: String,
         fixedType: InstantMediaType?,
         forceRefresh: Boolean,
+        extraParams: Map<String, String> = emptyMap(),
     ): List<InstantMediaItem> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
         if (!forceRefresh) {
-            listCache[endpoint]?.takeIf { System.currentTimeMillis() - it.savedAtMs < CACHE_TTL_MS }
+            listCache[sectionKey]?.takeIf { now - it.savedAtMs < CACHE_TTL_MS }
                 ?.let { return@withContext it.items }
+            val dbRows = runCatching { tmdbDao?.getBySection(sectionKey).orEmpty() }.getOrDefault(emptyList())
+            if (dbRows.isNotEmpty() && now - dbRows.first().updatedAtMs < CACHE_TTL_MS) {
+                val restored = dbRows.map { it.toDomain() }
+                listCache[sectionKey] = CacheEntry(restored, dbRows.first().updatedAtMs)
+                return@withContext restored
+            }
         }
         val items = fetchMultiplePages(
             path = endpoint,
             fixedType = fixedType,
             maxPages = 3,
+            extraParams = extraParams,
         )
         if (items.isNotEmpty()) {
-            listCache[endpoint] = CacheEntry(items, System.currentTimeMillis())
+            listCache[sectionKey] = CacheEntry(items, now)
+            runCatching {
+                tmdbDao?.clearSection(sectionKey)
+                tmdbDao?.upsertAll(
+                    items.mapIndexed { idx, item ->
+                        InstantTmdbItemEntity(
+                            entryKey = "${sectionKey}_${item.contentKey}",
+                            sectionKey = sectionKey,
+                            tmdbId = item.tmdbId,
+                            mediaType = item.mediaType.apiValue,
+                            title = item.title,
+                            originalTitle = item.originalTitle,
+                            overview = item.overview,
+                            releaseYear = item.releaseYear,
+                            posterUrl = item.posterUrl,
+                            backdropUrl = item.backdropUrl,
+                            rating = item.rating,
+                            genreIdsCsv = item.genreIds.joinToString(","),
+                            sortOrder = idx,
+                            updatedAtMs = now,
+                        )
+                    }
+                )
+            }
         }
         items
     }
+
+    private fun InstantTmdbItemEntity.toDomain(): InstantMediaItem = InstantMediaItem(
+        tmdbId = tmdbId,
+        mediaType = if (mediaType == InstantMediaType.TV.apiValue) InstantMediaType.TV else InstantMediaType.MOVIE,
+        title = title,
+        originalTitle = originalTitle,
+        releaseYear = releaseYear,
+        posterUrl = posterUrl,
+        overview = overview,
+        rating = rating,
+        genreIds = genreIdsCsv.split(",").mapNotNull { it.trim().toIntOrNull() },
+        backdropUrl = backdropUrl,
+    )
 
     private suspend fun fetchPagesRaw(
         path: String,

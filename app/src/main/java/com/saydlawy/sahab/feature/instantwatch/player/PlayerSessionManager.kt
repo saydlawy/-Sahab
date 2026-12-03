@@ -1,6 +1,7 @@
 package com.saydlawy.sahab.feature.instantwatch.player
 
 import android.content.Context
+import com.saydlawy.sahab.feature.instantwatch.data.GoogleDriveRepository
 import com.saydlawy.sahab.feature.instantwatch.data.ImdbResolver
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
 import com.saydlawy.sahab.feature.instantwatch.data.OnlineSubtitleFetcher
@@ -60,7 +61,8 @@ class PlayerSessionManager(
     val navigationGuard = NavigationGuard(securityPolicy, requestInspector, securityMonitor)
 
     val authGate = AuthenticationGate(preferences)
-    val tmdbRepository = TmdbRepository(okHttpClient, tmdbApiKey)
+    val tmdbRepository = TmdbRepository(okHttpClient, tmdbApiKey, database.tmdbDao())
+    val googleDriveRepository = GoogleDriveRepository(okHttpClient, database.driveDao(), preferences)
     val imdbResolver = ImdbResolver(tmdbRepository, tmdbApiKey)
     val subtitleRepository = SubtitleRepository(okHttpClient, securityPolicy, openSubtitlesApiKey)
     val onlineSubtitleFetcher = OnlineSubtitleFetcher(okHttpClient)

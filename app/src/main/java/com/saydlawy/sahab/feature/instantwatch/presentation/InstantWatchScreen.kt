@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.saydlawy.sahab.feature.instantwatch.data.InstantDiscoverFeed
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import com.saydlawy.sahab.feature.instantwatch.data.DriveStreamCandidate
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
 import com.saydlawy.sahab.feature.instantwatch.data.InstantGenreTile
@@ -106,17 +107,51 @@ fun InstantWatchScreen(
     var discoverFeed by remember { mutableStateOf(InstantDiscoverFeed()) }
     var addonCatalogRows by remember { mutableStateOf<List<AddonCatalogRow>>(emptyList()) }
     var isFeedLoading by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf<InstantHomeTab>(InstantHomeTab.Movies) }
-    val homeTabs = remember(addonCatalogRows) {
+    var isDiscoverMode by remember { mutableStateOf(false) }
+    var selectedType by remember { mutableStateOf(StremioTypeFilter.ALL) }
+    var selectedCatalogId by remember { mutableStateOf("latest") }
+    var selectedGenre by remember { mutableStateOf(StremioGenreOption(null, "الافتراضي")) }
+    val genreOptions = remember {
+        listOf(
+            StremioGenreOption(null, "الافتراضي"),
+            StremioGenreOption(28, "أكشن"),
+            StremioGenreOption(12, "مغامرة"),
+            StremioGenreOption(16, "أنيميشن"),
+            StremioGenreOption(35, "كوميديا"),
+            StremioGenreOption(80, "جريمة"),
+            StremioGenreOption(99, "وثائقي"),
+            StremioGenreOption(18, "دراما"),
+            StremioGenreOption(10751, "عائلي"),
+            StremioGenreOption(14, "فانتازيا"),
+            StremioGenreOption(27, "رعب"),
+            StremioGenreOption(9648, "غموض"),
+            StremioGenreOption(10749, "رومانسي"),
+            StremioGenreOption(878, "خيال علمي"),
+            StremioGenreOption(53, "إثارة"),
+        )
+    }
+    val catalogOptions = remember(addonCatalogRows, selectedType) {
         buildList {
-            add(InstantHomeTab.Movies)
-            add(InstantHomeTab.Series)
-            add(InstantHomeTab.Plays)
-            addonCatalogRows.map { it.addonName }.distinct().forEach { name ->
-                add(InstantHomeTab.Addon(name))
-            }
+            add(StremioCatalogOption("latest", "أحدث الإصدارات"))
+            add(StremioCatalogOption("trending", "الأكثر رواجاً"))
+            add(StremioCatalogOption("top_rated", "الأعلى تقييماً"))
+            add(StremioCatalogOption("arabic", "عربي"))
+            add(StremioCatalogOption("anime", "أنمي"))
+            addonCatalogRows
+                .filter { row ->
+                    when (selectedType) {
+                        StremioTypeFilter.MOVIES -> row.type.equals("movie", ignoreCase = true)
+                        StremioTypeFilter.SERIES -> row.type.equals("series", ignoreCase = true) || row.type.equals("tv", ignoreCase = true)
+                        StremioTypeFilter.PLAYS -> row.title.contains("مسرح") || row.title.lowercase().contains("play")
+                        StremioTypeFilter.ALL -> true
+                    }
+                }
+                .forEach { row ->
+                    add(StremioCatalogOption("addon_${row.id}", "${row.addonName} | ${row.title}", addonRow = row))
+                }
         }
     }
+    val selectedCatalog = catalogOptions.firstOrNull { it.id == selectedCatalogId } ?: catalogOptions.first()
     var playsItems by remember { mutableStateOf<List<InstantMediaItem>>(emptyList()) }
     var isPlaysLoading by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<InstantMediaItem?>(null) }
@@ -144,8 +179,8 @@ fun InstantWatchScreen(
         }
     }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab is InstantHomeTab.Plays && playsItems.isEmpty()) {
+    LaunchedEffect(isDiscoverMode, selectedType) {
+        if (isDiscoverMode && selectedType == StremioTypeFilter.PLAYS && playsItems.isEmpty()) {
             isPlaysLoading = true
             val res = sessionManager.inputResolver.resolve("مسرحية")
             playsItems = when (res) {
@@ -566,11 +601,18 @@ fun InstantWatchScreen(
                 }
             }
 
+            var driveStreams by remember(r.item.contentKey) {
+                mutableStateOf<List<DriveStreamCandidate>>(emptyList())
+            }
+
             fun openUnifiedSources(
                 item: InstantMediaItem,
                 season: Int?,
                 episode: Int?,
             ) {
+                scope.launch {
+                    driveStreams = sessionManager.googleDriveRepository.findStreamsFor(item, season, episode)
+                }
                 loadEmbedSources(item, season, episode)
                 loadTorrentSources(item, season, episode)
             }
@@ -606,6 +648,25 @@ fun InstantWatchScreen(
                 } else null,
                 showInlineTorrentSources = activeTarget != null,
                 torrentHeaderLabel = inlineHeader,
+                driveStreams = driveStreams,
+                onSelectDriveStream = { drv ->
+                    val target = activeTarget ?: return@InstantMediaDetailScreen
+                    val (tItem, tSeason, tEp) = target
+                    scope.launch {
+                        val resumePos = sessionManager.orchestrator.getResumePositionMs(tItem.contentKey, tSeason, tEp)
+                        sessionManager.startSession(
+                            ActivePlaybackSession(
+                                item = tItem,
+                                seasonNumber = tSeason,
+                                episodeNumber = tEp,
+                                source = ResolvedPlaybackSource.NativeMedia3(streamUrl = drv.streamUrl),
+                                resumePositionMs = resumePos,
+                                releaseHint = drv.fileName,
+                            )
+                        )
+                        navigateTo(InstantWatchRoute.Player)
+                    }
+                },
                 torrentStreams = torrentStreams,
                 isTorrentLoading = isTorrentLoading,
                 resolvingTorrentId = resolvingTorrentId,
@@ -735,7 +796,7 @@ fun InstantWatchScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "instant_watch_top_bar") {
-                InstantWatchTopBar(
+                InstantStremioHeader(
                     inputText = inputText,
                     onInputChange = { inputText = it; statusMessage = null },
                     onSearch = { performSearch() },
@@ -759,10 +820,25 @@ fun InstantWatchScreen(
                     onBack = onBack,
                     isLoading = isLoading,
                     statusMessage = statusMessage,
-                    tabs = homeTabs,
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    isLandscape = isLandscape,
+                    isDiscoverMode = isDiscoverMode,
+                    onSelectHome = { isDiscoverMode = false },
+                    selectedType = selectedType,
+                    onTypeSelected = {
+                        selectedType = it
+                        isDiscoverMode = true
+                    },
+                    catalogOptions = catalogOptions,
+                    selectedCatalog = selectedCatalog,
+                    onCatalogSelected = {
+                        selectedCatalogId = it.id
+                        isDiscoverMode = true
+                    },
+                    genreOptions = genreOptions,
+                    selectedGenre = selectedGenre,
+                    onGenreSelected = {
+                        selectedGenre = it
+                        isDiscoverMode = true
+                    },
                     isTv = isTv,
                     horizontalPad = horizontalPad,
                 )
@@ -775,8 +851,7 @@ fun InstantWatchScreen(
                 }
             }
 
-            when (val tab = selectedTab) {
-                InstantHomeTab.Movies -> {
+            if (!isDiscoverMode) {
                     if (recentHistory.isNotEmpty()) {
                         item {
                             SectionHeader(title = "آخر المشاهدات", horizontalPad = horizontalPad)
@@ -846,6 +921,34 @@ fun InstantWatchScreen(
                             )
                         }
                     }
+                    if (discoverFeed.trendingToday.isNotEmpty()) {
+                        item {
+                            MediaCarouselSection(
+                                "الأكثر رواجاً اليوم",
+                                discoverFeed.trendingToday,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "الأكثر تداولاً خلال آخر 24 ساعة",
+                            )
+                        }
+                    }
+                    if (discoverFeed.arabicContent.isNotEmpty()) {
+                        item {
+                            MediaCarouselSection(
+                                "أفلام عربية حديثة",
+                                discoverFeed.arabicContent,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "أحدث الإصدارات العربية على TMDB",
+                            )
+                        }
+                    }
                     item {
                         CollectionsCarouselSection(
                             collections = TmdbCatalog.featuredCollections,
@@ -882,9 +985,7 @@ fun InstantWatchScreen(
                             onSelect = { gen -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(gen))) },
                         )
                     }
-                }
 
-                InstantHomeTab.Series -> {
                     if (discoverFeed.latestTv.isNotEmpty()) {
                         item {
                             MediaCarouselSection(
@@ -913,120 +1014,87 @@ fun InstantWatchScreen(
                             )
                         }
                     }
-                    item {
-                        RegionsCarouselSection(
-                            regions = TmdbCatalog.featuredRegions,
-                            horizontalPad = horizontalPad,
-                            onSelect = { reg -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Region(reg))) },
-                        )
-                    }
-                    item {
-                        GenresCarouselSection(
-                            genres = TmdbCatalog.featuredGenres,
-                            horizontalPad = horizontalPad,
-                            onSelect = { gen -> navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Genre(gen))) },
-                        )
-                    }
-                }
-
-                InstantHomeTab.Plays -> {
-                    val playAddonRows = addonCatalogRows.filter { row ->
-                        val titleL = row.title.lowercase()
-                        titleL.contains("مسرح") || titleL.contains("play") || titleL.contains("theater") || titleL.contains("theatre")
-                    }
-                    playAddonRows.forEach { row ->
-                        item(key = "play_addon_${row.id}") {
-                            val byKey = remember(row.items) {
-                                row.items.mapIndexed { idx, addonItem ->
-                                    val preview = InstantMediaItem(
-                                        tmdbId = -(idx + 1),
-                                        mediaType = if (addonItem.type == "movie") InstantMediaType.MOVIE else InstantMediaType.TV,
-                                        title = addonItem.title,
-                                        originalTitle = addonItem.title,
-                                        releaseYear = addonItem.releaseYear?.toIntOrNull(),
-                                        posterUrl = addonItem.posterUrl,
-                                        imdbId = addonItem.id.takeIf { it.startsWith("tt") },
-                                        rating = addonItem.rating,
-                                    )
-                                    preview to addonItem
-                                }
-                            }
-                            val previewItems = remember(byKey) { byKey.map { it.first } }
-                            val lookup = remember(byKey) { byKey.associate { it.first.contentKey to it.second } }
-                            MediaCarouselSection(
-                                title = row.title,
-                                items = previewItems,
-                                horizontalPad = horizontalPad,
-                                cardWidth = cardWidth,
-                                cardImageHeight = cardImageHeight,
-                                onSelect = { clicked -> lookup[clicked.contentKey]?.let { handleAddonItemSelected(it) } },
-                                onFocusItem = { focusedItem = it },
-                                subtitle = "كتالوج إضافة ${row.addonName}",
-                            )
-                        }
-                    }
-                    if (playsItems.isNotEmpty()) {
+                    if (discoverFeed.topRatedTv.isNotEmpty()) {
                         item {
                             MediaCarouselSection(
-                                title = "مسرحيات",
-                                items = playsItems,
-                                horizontalPad = horizontalPad,
-                                cardWidth = cardWidth,
-                                cardImageHeight = cardImageHeight,
-                                onSelect = ::handleMediaSelected,
-                                onFocusItem = { focusedItem = it },
-                                subtitle = "مسرحيات عربية وعالمية من TMDB",
+                                "روائع المسلسلات",
+                                discoverFeed.topRatedTv,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "الأعلى تقييماً في تاريخ TMDB",
                             )
                         }
-                    } else if (!isPlaysLoading && playAddonRows.isEmpty()) {
+                    }
+                    if (discoverFeed.popularAnime.isNotEmpty()) {
                         item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("لا توجد مسرحيات متاحة حالياً.", color = Palette.TextDim)
-                            }
+                            MediaCarouselSection(
+                                "أشهر مسلسلات الأنمي",
+                                discoverFeed.popularAnime,
+                                horizontalPad,
+                                cardWidth,
+                                cardImageHeight,
+                                ::handleMediaSelected,
+                                { focusedItem = it },
+                                subtitle = "الأنمي الياباني الأكثر شعبية",
+                            )
                         }
                     }
-                }
-
-                is InstantHomeTab.Addon -> {
-                    val rowsForAddon = addonCatalogRows.filter { it.addonName == tab.addonName }
-                    rowsForAddon.forEach { row ->
-                        item(key = "addon_row_${row.id}") {
-                            val byKey = remember(row.items) {
-                                row.items.mapIndexed { idx, addonItem ->
-                                    val fakeId = -(idx + 1)
-                                    val mType = if (addonItem.type == "movie") InstantMediaType.MOVIE else InstantMediaType.TV
-                                    val preview = InstantMediaItem(
-                                        tmdbId = fakeId,
-                                        mediaType = mType,
-                                        title = addonItem.title,
-                                        originalTitle = addonItem.title,
-                                        releaseYear = addonItem.releaseYear?.toIntOrNull(),
-                                        posterUrl = addonItem.posterUrl,
-                                        imdbId = addonItem.id.takeIf { it.startsWith("tt") },
-                                        rating = addonItem.rating,
-                                    )
-                                    preview to addonItem
+            } else {
+                val gridItems: List<StremioGridItem> = when {
+                    selectedCatalog.addonRow != null -> {
+                        selectedCatalog.addonRow.items.map { StremioGridItem.Addon(it) }
+                    }
+                    selectedType == StremioTypeFilter.PLAYS -> {
+                        playsItems.map { StremioGridItem.Tmdb(it) }
+                    }
+                    else -> {
+                        val base: List<InstantMediaItem> = when (selectedCatalog.id) {
+                            "trending" -> (discoverFeed.trendingToday + discoverFeed.trendingAll).distinctBy { it.contentKey }
+                            "top_rated" -> (discoverFeed.topRatedMovies + discoverFeed.topRatedTv).distinctBy { it.contentKey }
+                            "arabic" -> discoverFeed.arabicContent
+                            "anime" -> discoverFeed.popularAnime
+                            else -> (discoverFeed.latestMovies + discoverFeed.latestTv).distinctBy { it.contentKey }
+                        }
+                        base
+                            .filter { item ->
+                                when (selectedType) {
+                                    StremioTypeFilter.MOVIES -> item.mediaType == InstantMediaType.MOVIE
+                                    StremioTypeFilter.SERIES -> item.mediaType == InstantMediaType.TV
+                                    else -> true
                                 }
                             }
-                            val previewItems = remember(byKey) { byKey.map { it.first } }
-                            val lookup = remember(byKey) { byKey.associate { it.first.contentKey to it.second } }
-                            MediaCarouselSection(
-                                title = row.title,
-                                items = previewItems,
-                                horizontalPad = horizontalPad,
-                                cardWidth = cardWidth,
-                                cardImageHeight = cardImageHeight,
-                                onSelect = { clicked ->
-                                    lookup[clicked.contentKey]?.let { handleAddonItemSelected(it) }
-                                },
-                                onFocusItem = { focusedItem = it },
-                                subtitle = "كتالوج إضافة ${row.addonName}",
-                            )
+                            .filter { item ->
+                                val gid = selectedGenre.id
+                                gid == null || item.genreIds.contains(gid)
+                            }
+                            .map { StremioGridItem.Tmdb(it) }
+                    }
+                }
+                if (gridItems.isEmpty() && !isFeedLoading && !isPlaysLoading) {
+                    item(key = "discover_empty") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("لا توجد نتائج مطابقة لهذا الفلتر.", color = Palette.TextMuted)
                         }
                     }
+                } else {
+                    val cols = when {
+                        isTv -> 5
+                        isLandscape -> 4
+                        else -> 3
+                    }
+                    stremioDiscoverGridItems(
+                        items = gridItems,
+                        columns = cols,
+                        horizontalPad = horizontalPad,
+                        onSelectTmdb = ::handleMediaSelected,
+                        onSelectAddon = ::handleAddonItemSelected,
+                    )
                 }
             }
         }

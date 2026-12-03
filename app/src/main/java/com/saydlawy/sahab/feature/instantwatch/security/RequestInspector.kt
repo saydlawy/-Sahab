@@ -87,6 +87,7 @@ class RequestInspector(
 
         if (VIDEO_EXTENSIONS.any { path.endsWith(it) } ||
             path.contains("/hls/") || path.contains("/dash/") ||
+            (host.endsWith("googleapis.com") && path.contains("/drive/v3/files/") && query.contains("alt=media")) ||
             accept.contains("video/") || accept.contains("mpegurl")
         ) {
             if (AD_VIDEO_TOKENS.any { path.contains(it) || query.contains(it) }) {

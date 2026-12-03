@@ -9,6 +9,8 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.saydlawy.sahab.AppContainer
 import com.saydlawy.sahab.MyFirebaseMessagingService
 import com.saydlawy.sahab.data.auth.CloudAccountRestoreResult
+import com.saydlawy.sahab.data.auth.CloudFetchResult
+import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -155,6 +157,24 @@ class SyncCoordinator(private val container: AppContainer) {
 
         if (!waitForMerge) {
             container.appScope.launch { runMergeAndRetry() }
+        }
+        container.appScope.launch {
+            val iwRes = container.userSyncService.fetchInstantWatchConfig()
+            if (iwRes is CloudFetchResult.Success) {
+                val cfg = iwRes.data
+                val iwPrefs = InstantWatchPreferences(context)
+                if (cfg.driveApiKey.isNotBlank() || cfg.driveMoviesFolderId.isNotBlank() || cfg.driveSeriesFolderId.isNotBlank()) {
+                    iwPrefs.setDriveConfig(
+                        enabled = cfg.driveEnabled,
+                        apiKey = cfg.driveApiKey,
+                        moviesFolder = cfg.driveMoviesFolderId,
+                        seriesFolder = cfg.driveSeriesFolderId,
+                    )
+                }
+                if (cfg.subdlApiKey.isNotBlank() || cfg.openSubtitlesApiKey.isNotBlank()) {
+                    iwPrefs.setSubtitleApiKeys(cfg.subdlApiKey, cfg.openSubtitlesApiKey)
+                }
+            }
         }
 
         var activeAccount = localAccount

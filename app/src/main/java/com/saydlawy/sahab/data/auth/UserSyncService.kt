@@ -32,6 +32,16 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+data class CloudInstantWatchConfig(
+    val driveEnabled: Boolean = false,
+    val driveApiKey: String = "",
+    val driveMoviesFolderId: String = "",
+    val driveSeriesFolderId: String = "",
+    val subdlApiKey: String = "",
+    val openSubtitlesApiKey: String = "",
+    val updatedAt: Long = 0L,
+)
+
 data class CloudPreferences(
     val lightEffects: Boolean = false,
     val homeChannelsLayout: String = "CAROUSEL",
@@ -459,6 +469,49 @@ class UserSyncService(
 
     suspend fun getPreferences(): CloudPreferences? =
         (fetchPreferences() as? CloudFetchResult.Success)?.data
+
+    suspend fun saveInstantWatchConfig(cfg: CloudInstantWatchConfig) {
+        val uid = currentUid ?: return
+        val ts = if (cfg.updatedAt > 0L) cfg.updatedAt else System.currentTimeMillis()
+        val data = mapOf(
+            "driveEnabled" to cfg.driveEnabled,
+            "driveApiKey" to cfg.driveApiKey.trim(),
+            "driveMoviesFolderId" to cfg.driveMoviesFolderId.trim(),
+            "driveSeriesFolderId" to cfg.driveSeriesFolderId.trim(),
+            "subdlApiKey" to cfg.subdlApiKey.trim(),
+            "openSubtitlesApiKey" to cfg.openSubtitlesApiKey.trim(),
+            "updatedAt" to ts,
+        )
+        writeWithRetry("instant_watch", uid) {
+            db.collection("users").document(uid).collection("data").document("instant_watch").set(data)
+        }
+    }
+
+    suspend fun fetchInstantWatchConfig(): CloudFetchResult<CloudInstantWatchConfig> = suspendCancellableCoroutine { cont ->
+        val uid = currentUid ?: return@suspendCancellableCoroutine cont.resume(CloudFetchResult.Error())
+        db.collection("users").document(uid).collection("data").document("instant_watch")
+            .get()
+            .addOnSuccessListener { s ->
+                if (s.exists()) {
+                    cont.resume(
+                        CloudFetchResult.Success(
+                            CloudInstantWatchConfig(
+                                driveEnabled = s.getBoolean("driveEnabled") ?: false,
+                                driveApiKey = s.getString("driveApiKey") ?: "",
+                                driveMoviesFolderId = s.getString("driveMoviesFolderId") ?: "",
+                                driveSeriesFolderId = s.getString("driveSeriesFolderId") ?: "",
+                                subdlApiKey = s.getString("subdlApiKey") ?: "",
+                                openSubtitlesApiKey = s.getString("openSubtitlesApiKey") ?: "",
+                                updatedAt = s.getLong("updatedAt") ?: 0L,
+                            )
+                        )
+                    )
+                } else {
+                    cont.resume(CloudFetchResult.NotFound)
+                }
+            }
+            .addOnFailureListener { e -> cont.resume(CloudFetchResult.Error(e)) }
+    }
 
     internal companion object {
         const val MAX_CLOUD_FAVS = 800

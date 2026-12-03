@@ -10,7 +10,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
+import com.saydlawy.sahab.data.auth.CloudInstantWatchConfig
+import com.saydlawy.sahab.data.auth.UserSyncService
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
+import androidx.compose.runtime.LaunchedEffect
 import com.saydlawy.sahab.feature.instantwatch.sync.InstantWatchQrSyncSection
 import com.saydlawy.sahab.feature.torrent.presentation.TorrentSettingsPanel
 import com.saydlawy.sahab.ui.theme.Palette
@@ -29,6 +32,13 @@ fun InstantWatchSettingsPanel(
 
     var subdlKey by remember(settings.subdlApiKey) { mutableStateOf(settings.subdlApiKey) }
     var openSubKey by remember(settings.openSubtitlesApiKey) { mutableStateOf(settings.openSubtitlesApiKey) }
+    var driveEnabled by remember(settings.driveEnabled) { mutableStateOf(settings.driveEnabled) }
+    var driveApiKey by remember(settings.driveApiKey) { mutableStateOf(settings.driveApiKey) }
+    var driveMoviesFolder by remember(settings.driveMoviesFolderId) { mutableStateOf(settings.driveMoviesFolderId) }
+    var driveSeriesFolder by remember(settings.driveSeriesFolderId) { mutableStateOf(settings.driveSeriesFolderId) }
+    var driveSyncing by remember { mutableStateOf(false) }
+    var driveCount by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { driveCount = sessionManager.googleDriveRepository.getIndexedCount() }
     var embedName by remember { mutableStateOf("") }
     var embedMovieUrl by remember { mutableStateOf("") }
     var embedTvUrl by remember { mutableStateOf("") }
@@ -130,6 +140,52 @@ fun InstantWatchSettingsPanel(
                         if (expandedEmbedId == srv.id) expandedEmbedId = null
                     }, colors = ButtonDefaults.textButtonColors(contentColor = Palette.Danger)) { Text("حذف", fontSize = 12.sp) }
                 }
+            }
+        }
+
+        SettingsAccordionCard(
+            title = "مكتبة Google Drive (عائلية)",
+            subtitle = "تشغيل مباشر لملفات MKV ومزامنة المفتاح مع Firebase",
+            badge = if (driveCount > 0) "$driveCount" else null,
+        ) {
+            SettingToggleRow("تفعيل مصدر Google Drive", driveEnabled) { driveEnabled = it }
+            OutlinedTextField(value = driveApiKey, onValueChange = { driveApiKey = it }, label = { Text("Google Drive API Key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = driveMoviesFolder, onValueChange = { driveMoviesFolder = it }, label = { Text("معرّف أو رابط مجلد الأفلام") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = driveSeriesFolder, onValueChange = { driveSeriesFolder = it }, label = { Text("معرّف أو رابط مجلد المسلسلات") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    sessionManager.preferences.setDriveConfig(driveEnabled, driveApiKey, driveMoviesFolder, driveSeriesFolder)
+                    val saved = sessionManager.preferences.settings.value
+                    scope.launch {
+                        runCatching {
+                            UserSyncService().saveInstantWatchConfig(
+                                CloudInstantWatchConfig(
+                                    driveEnabled = saved.driveEnabled,
+                                    driveApiKey = saved.driveApiKey,
+                                    driveMoviesFolderId = saved.driveMoviesFolderId,
+                                    driveSeriesFolderId = saved.driveSeriesFolderId,
+                                    subdlApiKey = saved.subdlApiKey,
+                                    openSubtitlesApiKey = saved.openSubtitlesApiKey,
+                                )
+                            )
+                        }
+                    }
+                    feedback = "تم حفظ إعدادات Google Drive ورفعها إلى Firebase."
+                }) { Text("حفظ ومزامنة") }
+                Button(
+                    enabled = !driveSyncing,
+                    onClick = {
+                        sessionManager.preferences.setDriveConfig(driveEnabled, driveApiKey, driveMoviesFolder, driveSeriesFolder)
+                        driveSyncing = true
+                        feedback = "جارٍ فهرسة مجلدات Google Drive..."
+                        scope.launch {
+                            val res = sessionManager.googleDriveRepository.syncIndex()
+                            driveSyncing = false
+                            driveCount = res.totalFiles
+                            feedback = res.error ?: "تمت الفهرسة: ${res.moviesCount} فيلم و ${res.seriesCount} حلقة."
+                        }
+                    },
+                ) { Text(if (driveSyncing) "جارٍ الفهرسة..." else "تحديث الفهرس الآن") }
             }
         }
 

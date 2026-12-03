@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.saydlawy.sahab.feature.instantwatch.data.*
+import com.saydlawy.sahab.feature.instantwatch.data.DriveStreamCandidate
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
 import com.saydlawy.sahab.feature.instantwatch.player.EmbedServerProbeResult
 import com.saydlawy.sahab.feature.instantwatch.player.SniffedQualityOption
@@ -59,6 +60,8 @@ internal fun InstantMediaDetailScreen(
     torrentError: String? = null,
     onSelectTorrentStream: (TorrentStreamCandidate) -> Unit = {},
     onRetryTorrentSources: () -> Unit = {},
+    driveStreams: List<DriveStreamCandidate> = emptyList(),
+    onSelectDriveStream: (DriveStreamCandidate) -> Unit = {},
     embedProbeResults: List<EmbedServerProbeResult> = emptyList(),
     isEmbedProbing: Boolean = false,
     hasConfiguredEmbedServers: Boolean = false,
@@ -319,6 +322,15 @@ internal fun InstantMediaDetailScreen(
 
         // 2b. Unified Sources: Instant Embed (background sniffed) + Stremio / Torrent
         if (showInlineTorrentSources) {
+            if (driveStreams.isNotEmpty()) {
+                item(key = "inline_drive_sources") {
+                    InlineDriveSourcesSection(
+                        streams = driveStreams,
+                        onSelect = onSelectDriveStream,
+                        horizontalPad = horizontalPad,
+                    )
+                }
+            }
             item(key = "inline_torrent_sources") {
                 InlineTorrentSourcesSection(
                     headerLabel = torrentHeaderLabel,
@@ -627,6 +639,62 @@ internal fun InstantMediaDetailScreen(
                     onSelect = onSelectSimilar,
                     onFocusItem = {},
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun InlineDriveSourcesSection(
+    streams: List<DriveStreamCandidate>,
+    onSelect: (DriveStreamCandidate) -> Unit,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPad, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "☁️ مكتبة Google Drive (${streams.size})",
+            color = Palette.Emerald,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(streams, key = { it.fileId }) { drv ->
+                var focused by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier
+                        .onFocusChanged { focused = it.isFocused }
+                        .clickable { onSelect(drv) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (focused) Color(0xFF065F46) else Color(0xFF0F2922),
+                    border = BorderStroke(
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) Palette.FocusCyan else Palette.Emerald,
+                    ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Google Drive • ${drv.qualityLabel}",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            text = drv.fileName,
+                            color = Color(0xFFA7F3D0),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
         }
     }
