@@ -30,6 +30,7 @@ import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
 import com.saydlawy.sahab.feature.instantwatch.data.DriveStreamCandidate
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
+import com.saydlawy.sahab.feature.instantwatch.data.InstantSeasonSummary
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
 import com.saydlawy.sahab.feature.instantwatch.data.InstantGenreTile
 import com.saydlawy.sahab.feature.instantwatch.data.TmdbCatalog
@@ -306,11 +307,11 @@ fun InstantWatchScreen(
     fun handleAddonItemSelected(addonItem: AddonCatalogItem) {
         scope.launch {
             isLoading = true
+            statusMessage = "جارٍ جلب تفاصيل ${addonItem.title}..."
             val isLiveChannel = addonItem.type.equals("tv", ignoreCase = true) ||
                 addonItem.type.equals("channel", ignoreCase = true)
 
             if (!isLiveChannel) {
-                statusMessage = "جارٍ جلب تفاصيل ${addonItem.title}..."
                 val resolved = sessionManager.tmdbRepository.resolveAddonItemToTmdb(
                     rawId = addonItem.id,
                     rawType = addonItem.type,
@@ -320,88 +321,80 @@ fun InstantWatchScreen(
                 if (resolved != null) {
                     isLoading = false
                     statusMessage = null
-                    handleMediaSelected(resolved)
+                    handleMediaSelected(
+                        resolved.copy(
+                            addonId = addonItem.addonId,
+                            addonType = addonItem.type,
+                            addonItemId = addonItem.id,
+                        ),
+                    )
                     return@launch
                 }
             }
 
-            // Step 2: Try addon /meta/ endpoint (may provide IMDb ID, cleaner title, or episode IDs for series)
-            var streamTargetId = addonItem.id
-            var streamTargetType = addonItem.type
-            if (!isLiveChannel) {
-                val addonMeta = sessionManager.addonCacheRepository.getAddonMetaCached(
-                    addonId = addonItem.addonId,
-                    type = addonItem.type,
-                    itemId = addonItem.id,
+            // Step 2: Fetch addon /meta/ (works for movies, series, YouTube videos/channels, and IPTV)
+            val addonMeta = sessionManager.addonCacheRepository.getAddonMetaCached(
+                addonId = addonItem.addonId,
+                type = addonItem.type,
+                itemId = addonItem.id,
+            )
+            if (addonMeta != null && !isLiveChannel) {
+                val metaResolved = sessionManager.tmdbRepository.resolveAddonItemToTmdb(
+                    rawId = addonMeta.imdbId ?: addonMeta.id,
+                    rawType = addonMeta.type,
+                    title = addonMeta.name.ifBlank { addonItem.title },
+                    releaseYear = addonMeta.releaseYear ?: addonItem.releaseYear,
                 )
-                if (addonMeta != null) {
-                    val metaResolved = sessionManager.tmdbRepository.resolveAddonItemToTmdb(
-                        rawId = addonMeta.imdbId ?: addonMeta.id,
-                        rawType = addonMeta.type,
-                        title = addonMeta.name.ifBlank { addonItem.title },
-                        releaseYear = addonMeta.releaseYear ?: addonItem.releaseYear,
+                if (metaResolved != null) {
+                    isLoading = false
+                    statusMessage = null
+                    handleMediaSelected(
+                        metaResolved.copy(
+                            addonId = addonItem.addonId,
+                            addonType = addonMeta.type.ifBlank { addonItem.type },
+                            addonItemId = addonMeta.id.ifBlank { addonItem.id },
+                            addonEpisodes = addonMeta.episodes,
+                        ),
                     )
-                    if (metaResolved != null) {
-                        isLoading = false
-                        statusMessage = null
-                        handleMediaSelected(metaResolved)
-                        return@launch
-                    }
-                    // For series without TMDB match, Stremio addons serve streams under episode video.id
-                    val firstEp = addonMeta.episodes.firstOrNull()
-                    if (firstEp != null) {
-                        streamTargetId = firstEp.id
-                        streamTargetType = addonMeta.type
-                    }
+                    return@launch
                 }
             }
 
-            // Step 3: Direct playback fallback from the addon itself (for Live TV or non-TMDB items)
-            statusMessage = "جارٍ جلب البث المباشر لـ ${addonItem.title}..."
-            val directStreams = sessionManager.torrentBridge.fetchDirectAddonStreams(
+            // Step 3: Open unified detail screen for non-TMDB items (YouTube, IPTV, custom addon series/movies)
+            val addonEpisodes = addonMeta?.episodes.orEmpty()
+            val groupedSeasons = addonEpisodes
+                .groupBy { it.season }
+                .toSortedMap()
+                .map { (seasonNum, eps) ->
+                    InstantSeasonSummary(
+                        seasonNumber = seasonNum,
+                        name = "الموسم $seasonNum",
+                        episodeCount = eps.size,
+                    )
+                }
+            val hasSeriesStructure = groupedSeasons.isNotEmpty() ||
+                addonItem.type.equals("series", ignoreCase = true)
+
+            val detailItem = InstantMediaItem(
+                tmdbId = -(addonItem.id.hashCode() and 0x7FFFFFFF).coerceAtLeast(1),
+                mediaType = if (hasSeriesStructure) InstantMediaType.TV else InstantMediaType.MOVIE,
+                title = addonMeta?.name?.takeIf { it.isNotBlank() } ?: addonItem.title,
+                originalTitle = addonMeta?.name?.takeIf { it.isNotBlank() } ?: addonItem.title,
+                releaseYear = (addonMeta?.releaseYear ?: addonItem.releaseYear)?.toIntOrNull(),
+                posterUrl = addonMeta?.posterUrl?.takeIf { it.isNotBlank() } ?: addonItem.posterUrl,
+                overview = addonMeta?.description.orEmpty(),
+                imdbId = addonMeta?.imdbId?.takeIf { it.startsWith("tt") }
+                    ?: addonItem.id.takeIf { it.startsWith("tt") },
+                seasons = groupedSeasons,
+                rating = addonItem.rating,
                 addonId = addonItem.addonId,
-                type = streamTargetType,
-                itemId = streamTargetId,
+                addonType = addonMeta?.type?.takeIf { it.isNotBlank() } ?: addonItem.type,
+                addonItemId = addonMeta?.id?.takeIf { it.isNotBlank() } ?: addonItem.id,
+                addonEpisodes = addonEpisodes,
             )
-            val best = directStreams.firstOrNull()
-            if (best == null) {
-                isLoading = false
-                statusMessage = "لم ترجع الإضافة رابط بث لـ «${addonItem.title}»."
-                return@launch
-            }
-            when (val res = sessionManager.torrentBridge.resolveForPlayback(best)) {
-                is TorrentResolutionResult.Ready -> {
-                    isLoading = false
-                    statusMessage = null
-                    val fallbackItem = InstantMediaItem(
-                        tmdbId = -(addonItem.id.hashCode() and 0x7FFFFFFF).coerceAtLeast(1),
-                        mediaType = if (addonItem.type.equals("movie", ignoreCase = true)) InstantMediaType.MOVIE else InstantMediaType.TV,
-                        title = addonItem.title,
-                        originalTitle = addonItem.title,
-                        releaseYear = addonItem.releaseYear?.toIntOrNull(),
-                        posterUrl = addonItem.posterUrl,
-                        imdbId = addonItem.id.takeIf { it.startsWith("tt") },
-                        rating = addonItem.rating,
-                    )
-                    val resumePos = sessionManager.orchestrator.getResumePositionMs(fallbackItem.contentKey, null, null)
-                    sessionManager.startSession(
-                        ActivePlaybackSession(
-                            item = fallbackItem,
-                            seasonNumber = null,
-                            episodeNumber = null,
-                            source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
-                            resumePositionMs = resumePos,
-                            headers = res.headers,
-                            torrServerHashToCleanup = res.torrServerHashToCleanup,
-                            releaseHint = best.rawTitle,
-                        ),
-                    )
-                }
-                is TorrentResolutionResult.Error -> {
-                    isLoading = false
-                    statusMessage = res.message
-                }
-            }
+            isLoading = false
+            statusMessage = null
+            handleMediaSelected(detailItem)
         }
     }
 
@@ -520,17 +513,36 @@ fun InstantWatchScreen(
                 }
                 isTorrentLoading = true
                 scope.launch {
+                    val directList = if (!item.addonId.isNullOrBlank() && !item.addonItemId.isNullOrBlank()) {
+                        val epTargetId = if (season != null && episode != null) {
+                            item.addonEpisodes.firstOrNull { it.season == season && it.episode == episode }?.id
+                        } else null
+                        sessionManager.torrentBridge.fetchDirectAddonStreams(
+                            addonId = item.addonId,
+                            type = item.addonType ?: "movie",
+                            itemId = epTargetId ?: item.addonItemId,
+                        )
+                    } else {
+                        emptyList()
+                    }
                     val imdbId = item.imdbId?.takeIf { it.isNotBlank() }
-                        ?: sessionManager.imdbResolver.fetchImdbId(item.tmdbId, item.mediaType)
+                        ?: if (item.tmdbId > 0) sessionManager.imdbResolver.fetchImdbId(item.tmdbId, item.mediaType) else null
                     val searchTitle = item.originalTitle.ifBlank { item.title }
-                    val list = sessionManager.torrentBridge.fetchStreams(
-                        imdbId = imdbId.orEmpty(),
-                        isSeries = item.mediaType == InstantMediaType.TV,
-                        season = season,
-                        episode = episode,
-                        tmdbId = item.tmdbId,
-                        searchTitle = searchTitle,
-                    )
+                    val allAddonsList = if (item.tmdbId > 0 || !imdbId.isNullOrBlank()) {
+                        sessionManager.torrentBridge.fetchStreams(
+                            imdbId = imdbId.orEmpty(),
+                            isSeries = item.mediaType == InstantMediaType.TV,
+                            season = season,
+                            episode = episode,
+                            tmdbId = item.tmdbId,
+                            searchTitle = searchTitle,
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    val list = (directList + allAddonsList).distinctBy { c ->
+                        c.directUrl ?: c.externalUrl ?: c.infoHash ?: c.id
+                    }
                     if (list.isNotEmpty()) {
                         torrentCache[cacheKey] = list
                     }
@@ -595,8 +607,20 @@ fun InstantWatchScreen(
                 InstantMediaDetailScreen(
                 initialItem = r.item,
                 tmdbRepository = sessionManager.tmdbRepository,
-                onPlayMovie = { openUnifiedSources(it, null, null) },
-                onPlayEpisode = { series, season, ep -> openUnifiedSources(series, season, ep) },
+                onPlayMovie = { openUnifiedSources(it, it.episodeSeason, it.episodeNumber) },
+                onPlayEpisode = { series, season, ep ->
+                    torrentTarget = null
+                    torrentError = null
+                    navigateTo(
+                        InstantWatchRoute.Details(
+                            series.copy(
+                                title = "${series.title} — م$season ح$ep",
+                                episodeSeason = season,
+                                episodeNumber = ep,
+                            ),
+                        ),
+                    )
+                },
                 onSelectSimilar = {
                     torrentTarget = null
                     torrentError = null

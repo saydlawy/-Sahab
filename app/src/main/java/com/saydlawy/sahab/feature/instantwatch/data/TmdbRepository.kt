@@ -36,8 +36,19 @@ data class InstantMediaItem(
     val rating: Double? = null,
     val genreIds: List<Int> = emptyList(),
     val backdropUrl: String? = null,
+    val addonId: String? = null,
+    val addonType: String? = null,
+    val addonItemId: String? = null,
+    val addonEpisodes: List<com.saydlawy.sahab.feature.torrent.api.AddonMetaEpisode> = emptyList(),
+    val episodeSeason: Int? = null,
+    val episodeNumber: Int? = null,
 ) {
-    val contentKey: String get() = "${mediaType.apiValue}:$tmdbId"
+    val isEpisodeView: Boolean get() = episodeSeason != null && episodeNumber != null
+    val contentKey: String get() = if (isEpisodeView) {
+        "${mediaType.apiValue}:$tmdbId:s${episodeSeason}e${episodeNumber}"
+    } else {
+        "${mediaType.apiValue}:$tmdbId"
+    }
 }
 
 data class InstantSeasonSummary(

@@ -87,22 +87,63 @@ internal fun InstantMediaDetailScreen(
     }
 
     LaunchedEffect(initialItem.contentKey) {
-        isLoading = true
-        val loaded = tmdbRepository.getFullDetails(initialItem.tmdbId, initialItem.mediaType)
-        details = loaded
-        isLoading = false
-        val firstSeason = loaded?.item?.seasons?.firstOrNull()?.seasonNumber ?: 1
-        selectedSeason = firstSeason
+        if (initialItem.tmdbId > 0) {
+            isLoading = true
+            val loaded = tmdbRepository.getFullDetails(initialItem.tmdbId, initialItem.mediaType)
+            details = loaded?.copy(
+                item = loaded.item.copy(
+                    title = if (initialItem.isEpisodeView) initialItem.title else loaded.item.title,
+                    overview = if (initialItem.isEpisodeView && initialItem.overview.isNotBlank()) initialItem.overview else loaded.item.overview,
+                    addonId = initialItem.addonId,
+                    addonType = initialItem.addonType,
+                    addonItemId = initialItem.addonItemId,
+                    addonEpisodes = initialItem.addonEpisodes,
+                    episodeSeason = initialItem.episodeSeason,
+                    episodeNumber = initialItem.episodeNumber,
+                ),
+            )
+            isLoading = false
+            val firstSeason = loaded?.item?.seasons?.firstOrNull()?.seasonNumber
+                ?: initialItem.addonEpisodes.minOfOrNull { it.season }
+                ?: 1
+            selectedSeason = firstSeason
+        } else {
+            details = null
+            isLoading = false
+            selectedSeason = initialItem.addonEpisodes.minOfOrNull { it.season } ?: 1
+        }
     }
 
     val item = details?.item ?: initialItem
-    val isTvSeries = item.mediaType == InstantMediaType.TV
+    val isTvSeries = !item.isEpisodeView && (item.mediaType == InstantMediaType.TV || item.addonEpisodes.isNotEmpty())
 
-    LaunchedEffect(item.tmdbId, isTvSeries, selectedSeason) {
+    // Auto-fetch playback sources for movies, YouTube, IPTV, and opened episodes (never for series overview)
+    LaunchedEffect(initialItem.contentKey, isTvSeries) {
+        if (!isTvSeries) {
+            onPlayMovie(item)
+        }
+    }
+
+    LaunchedEffect(item.tmdbId, item.addonEpisodes, isTvSeries, selectedSeason) {
         if (isTvSeries && selectedSeason > 0) {
-            isEpisodesLoading = true
-            episodes = tmdbRepository.getSeasonEpisodes(item.tmdbId, selectedSeason)
-            isEpisodesLoading = false
+            if (item.tmdbId > 0) {
+                isEpisodesLoading = true
+                episodes = tmdbRepository.getSeasonEpisodes(item.tmdbId, selectedSeason)
+                isEpisodesLoading = false
+            } else if (item.addonEpisodes.isNotEmpty()) {
+                episodes = item.addonEpisodes
+                    .filter { it.season == selectedSeason }
+                    .map { ep ->
+                        InstantEpisodeSummary(
+                            episodeNumber = ep.episode,
+                            name = ep.title.ifBlank { "الحلقة ${ep.episode}" },
+                            overview = "",
+                            stillUrl = item.posterUrl,
+                            runtimeMinutes = null,
+                            rating = null,
+                        )
+                    }
+            }
         }
     }
 
@@ -174,7 +215,12 @@ internal fun InstantMediaDetailScreen(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
-                            text = if (isTvSeries) "مسلسل" else "فيلم",
+                            text = when {
+                                item.isEpisodeView -> "م${item.episodeSeason} ح${item.episodeNumber}"
+                                item.addonType.equals("tv", ignoreCase = true) || item.addonType.equals("channel", ignoreCase = true) -> "بث / قناة"
+                                isTvSeries -> "مسلسل"
+                                else -> "فيلم"
+                            },
                             color = if (isTvSeries) Color.White else Palette.CinematicBg,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Black,
