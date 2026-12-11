@@ -15,13 +15,7 @@ import com.saydlawy.sahab.feature.instantwatch.domain.StreamResolver
 import com.saydlawy.sahab.feature.instantwatch.domain.SubtitleManager
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchDatabase
 import com.saydlawy.sahab.feature.instantwatch.local.InstantWatchPreferences
-import com.saydlawy.sahab.feature.instantwatch.plugins.JsPluginRuntime
-import com.saydlawy.sahab.feature.instantwatch.security.AdBlockHostEngine
-import com.saydlawy.sahab.feature.instantwatch.security.NavigationGuard
-import com.saydlawy.sahab.feature.instantwatch.security.RequestInspector
-import com.saydlawy.sahab.feature.instantwatch.security.SecurityMonitor
 import com.saydlawy.sahab.feature.instantwatch.security.StreamSecurityPolicy
-import com.saydlawy.sahab.feature.instantwatch.security.WebViewSecurityPolicy
 import com.saydlawy.sahab.feature.torrent.api.TorrentFeatureBridge
 import com.saydlawy.sahab.feature.torrent.data.TorrentFeatureController
 import kotlinx.coroutines.CoroutineScope
@@ -51,14 +45,8 @@ class PlayerSessionManager(
     openSubtitlesApiKey: String = "",
 ) {
     val preferences = InstantWatchPreferences(context)
-    val jsPluginRuntime = JsPluginRuntime(context)
     val database = InstantWatchDatabase.getInstance(context)
-    val adBlockEngine = AdBlockHostEngine().apply { loadFromContext(context) }
-    val securityPolicy = StreamSecurityPolicy(adBlockEngine = adBlockEngine)
-    val webViewSecurityPolicy = WebViewSecurityPolicy()
-    val requestInspector = RequestInspector(securityPolicy)
-    val securityMonitor = SecurityMonitor()
-    val navigationGuard = NavigationGuard(securityPolicy, requestInspector, securityMonitor)
+    val securityPolicy = StreamSecurityPolicy()
 
     val authGate = AuthenticationGate(preferences)
     val tmdbRepository = TmdbRepository(okHttpClient, tmdbApiKey, database.tmdbDao())
@@ -69,14 +57,7 @@ class PlayerSessionManager(
 
     val inputResolver = InputResolver(authGate, tmdbRepository, imdbResolver)
     val subtitleManager = SubtitleManager(preferences, subtitleRepository)
-    val streamResolver = StreamResolver(securityPolicy, requestInspector, preferences)
-    val backgroundEmbedSniffer = BackgroundEmbedSniffer(
-        context = context,
-        okHttpClient = okHttpClient,
-        navigationGuard = navigationGuard,
-        securityPolicy = webViewSecurityPolicy,
-        securityMonitor = securityMonitor,
-    )
+    val streamResolver = StreamResolver(securityPolicy)
     val orchestrator = PlaybackOrchestrator(
         authGate = authGate,
         streamResolver = streamResolver,
@@ -98,7 +79,6 @@ class PlayerSessionManager(
         if (!prevHash.isNullOrBlank() && prevHash != session.torrServerHashToCleanup) {
             sessionScope.launch { torrentBridge.onPlaybackStopped(prevHash) }
         }
-        securityMonitor.clearFailure()
         _activeSession.value = session
     }
 
@@ -108,9 +88,7 @@ class PlayerSessionManager(
         if (!prevHash.isNullOrBlank()) {
             sessionScope.launch { torrentBridge.onPlaybackStopped(prevHash) }
         }
-        if (clearSecurityLog) {
-            securityMonitor.reset()
-        }
+        @Suppress("UNUSED_VARIABLE") val ignored = clearSecurityLog
     }
 
     fun onServiceDisabledOrSignedOut() {

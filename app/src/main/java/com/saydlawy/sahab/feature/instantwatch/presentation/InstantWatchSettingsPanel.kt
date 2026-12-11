@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
 import com.saydlawy.sahab.data.auth.CloudInstantWatchConfig
 import com.saydlawy.sahab.data.auth.UserSyncService
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
@@ -26,8 +25,6 @@ fun InstantWatchSettingsPanel(
 ) {
     val scope = rememberCoroutineScope()
     val settings by sessionManager.preferences.settings.collectAsState()
-    val embedServers by sessionManager.preferences.embedServers.collectAsState()
-    val jsPlugins by sessionManager.preferences.jsPlugins.collectAsState()
     var feedback by remember { mutableStateOf<String?>(null) }
 
     var subdlKey by remember(settings.subdlApiKey) { mutableStateOf(settings.subdlApiKey) }
@@ -39,11 +36,6 @@ fun InstantWatchSettingsPanel(
     var driveSyncing by remember { mutableStateOf(false) }
     var driveCount by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { driveCount = sessionManager.googleDriveRepository.getIndexedCount() }
-    var embedName by remember { mutableStateOf("") }
-    var embedMovieUrl by remember { mutableStateOf("") }
-    var embedTvUrl by remember { mutableStateOf("") }
-    var editingEmbedId by remember { mutableStateOf<String?>(null) }
-    var expandedEmbedId by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("إعدادات المشاهدة الفورية", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
@@ -83,64 +75,6 @@ fun InstantWatchSettingsPanel(
                 },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger),
             ) { Text("مسح سجل المشاهدة الفورية") }
-        }
-
-        SettingsAccordionCard(
-            title = "إضافات سحاب (JS Plugins)",
-            subtitle = "إضافات مستقلة بملفات .js للبحث والمشاهدة",
-            badge = "${jsPlugins.size}",
-        ) {
-            JsPluginsSettingsSection(
-                sessionManager = sessionManager,
-                onFeedback = { feedback = it },
-            )
-        }
-
-        SettingsAccordionCard(
-            title = "سيرفرات Embed المخصصة",
-            subtitle = "إدارة وترتيب روابط المشاهدة المباشرة",
-            badge = "${embedServers.size}",
-        ) {
-            OutlinedTextField(value = embedName, onValueChange = { embedName = it }, label = { Text("اسم السيرفر (اختياري)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = embedMovieUrl, onValueChange = { embedMovieUrl = it }, label = { Text("رابط الأفلام (أو رابط مباشر)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = embedTvUrl, onValueChange = { embedTvUrl = it }, label = { Text("رابط المسلسلات (اختياري)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    val mUrl = embedMovieUrl.trim()
-                    if (mUrl.isBlank()) { feedback = "أدخل رابط الأفلام أولاً"; return@Button }
-                    val name = embedName.trim().ifBlank { "سيرفر ${embedServers.size + 1}" }
-                    sessionManager.preferences.addOrUpdateEmbedServer(
-                        CustomEmbedServer(id = editingEmbedId.orEmpty(), name = name, movieUrlTemplate = mUrl, tvUrlTemplate = embedTvUrl.trim()),
-                    )
-                    embedName = ""; embedMovieUrl = ""; embedTvUrl = ""; editingEmbedId = null
-                    feedback = "تم حفظ السيرفر بنجاح."
-                }) { Text(if (editingEmbedId != null) "حفظ التعديل" else "+ إضافة سيرفر") }
-                if (editingEmbedId != null) {
-                    TextButton(onClick = { embedName = ""; embedMovieUrl = ""; embedTvUrl = ""; editingEmbedId = null }) { Text("إلغاء") }
-                }
-            }
-
-            embedServers.forEach { srv ->
-                CompactGearItemRow(
-                    title = srv.name,
-                    subtitle = srv.movieUrlTemplate,
-                    checked = srv.enabled,
-                    onCheckedChange = { sessionManager.preferences.toggleEmbedServer(srv.id, it) },
-                    expanded = expandedEmbedId == srv.id,
-                    onToggleGear = { expandedEmbedId = if (expandedEmbedId == srv.id) null else srv.id },
-                ) {
-                    TextButton(onClick = {
-                        editingEmbedId = srv.id; embedName = srv.name; embedMovieUrl = srv.movieUrlTemplate; embedTvUrl = srv.tvUrlTemplate
-                    }) { Text("تعديل", fontSize = 12.sp) }
-                    TextButton(onClick = { sessionManager.preferences.moveEmbedServer(srv.id, -1) }) { Text("↑", fontSize = 14.sp) }
-                    TextButton(onClick = { sessionManager.preferences.moveEmbedServer(srv.id, 1) }) { Text("↓", fontSize = 14.sp) }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = {
-                        sessionManager.preferences.removeEmbedServer(srv.id)
-                        if (expandedEmbedId == srv.id) expandedEmbedId = null
-                    }, colors = ButtonDefaults.textButtonColors(contentColor = Palette.Danger)) { Text("حذف", fontSize = 12.sp) }
-                }
-            }
         }
 
         SettingsAccordionCard(

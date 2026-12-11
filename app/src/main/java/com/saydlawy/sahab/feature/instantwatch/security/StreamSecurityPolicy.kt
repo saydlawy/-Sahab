@@ -25,7 +25,6 @@ data class SecurityCheckResult(
 class StreamSecurityPolicy(
     private val trustedPlayerHosts: Set<String> = DEFAULT_TRUSTED_PLAYER_HOSTS,
     private val blockedAdHosts: Set<String> = DEFAULT_BLOCKED_AD_HOSTS,
-    private val adBlockEngine: AdBlockHostEngine? = null,
 ) {
     private val dynamicTrustedHosts = java.util.concurrent.CopyOnWriteArraySet<String>()
 
@@ -84,7 +83,7 @@ class StreamSecurityPolicy(
         }
 
         val isUserAllowedHost = matchesHostSet(host, dynamicTrustedHosts)
-        if (!isUserAllowedHost && (matchesHostSet(host, blockedAdHosts) || adBlockEngine?.isBlocked(host) == true)) {
+        if (!isUserAllowedHost && matchesHostSet(host, blockedAdHosts)) {
             return SecurityCheckResult(
                 PolicyVerdict.BLOCK_UNTRUSTED_DOMAIN,
                 "Blocked known ad/redirect host: $host",

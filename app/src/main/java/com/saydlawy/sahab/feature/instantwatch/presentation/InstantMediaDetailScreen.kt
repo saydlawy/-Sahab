@@ -37,8 +37,6 @@ import coil3.compose.AsyncImage
 import com.saydlawy.sahab.feature.instantwatch.data.*
 import com.saydlawy.sahab.feature.instantwatch.data.DriveStreamCandidate
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
-import com.saydlawy.sahab.feature.instantwatch.player.EmbedServerProbeResult
-import com.saydlawy.sahab.feature.instantwatch.player.SniffedQualityOption
 import com.saydlawy.sahab.feature.torrent.presentation.InlineTorrentSourcesSection
 import java.util.Locale
 
@@ -63,12 +61,6 @@ internal fun InstantMediaDetailScreen(
     driveStreams: List<DriveStreamCandidate> = emptyList(),
     onSelectDriveStream: (DriveStreamCandidate) -> Unit = {},
     onOpenDriveLibrary: (() -> Unit)? = null,
-    embedProbeResults: List<EmbedServerProbeResult> = emptyList(),
-    isEmbedProbing: Boolean = false,
-    hasConfiguredEmbedServers: Boolean = false,
-    onSelectEmbedQuality: (SniffedQualityOption) -> Unit = {},
-    onOpenEmbedWebView: (EmbedServerProbeResult) -> Unit = {},
-    onRetryEmbedSources: () -> Unit = {},
     onAddToWatchlistClick: (() -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -321,7 +313,7 @@ internal fun InstantMediaDetailScreen(
             }
         }
 
-        // 2b. Unified Sources: Instant Embed (background sniffed) + Stremio / Torrent
+        // 2b. Unified Sources: Drive + Stremio Manifest Addons
         if (showInlineTorrentSources) {
             if (driveStreams.isNotEmpty()) {
                 item(key = "inline_drive_sources") {
@@ -363,18 +355,6 @@ internal fun InstantMediaDetailScreen(
                     errorMessage = torrentError,
                     onSelect = onSelectTorrentStream,
                     onRetry = onRetryTorrentSources,
-                    horizontalPad = horizontalPad,
-                )
-            }
-            item(key = "inline_embed_sources") {
-                InlineEmbedSourcesSection(
-                    headerLabel = torrentHeaderLabel,
-                    results = embedProbeResults,
-                    isProbing = isEmbedProbing,
-                    hasConfiguredServers = hasConfiguredEmbedServers,
-                    onSelectQuality = onSelectEmbedQuality,
-                    onOpenInWebView = onOpenEmbedWebView,
-                    onRetry = onRetryEmbedSources,
                     horizontalPad = horizontalPad,
                 )
             }

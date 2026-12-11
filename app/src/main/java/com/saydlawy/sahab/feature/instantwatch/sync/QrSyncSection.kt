@@ -157,8 +157,6 @@ private fun SendSelectDialog(
     onSent: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var incJsPlugins by remember { mutableStateOf(true) }
-    var incEmbed by remember { mutableStateOf(true) }
     var incTorrent by remember { mutableStateOf(true) }
     var incGeneral by remember { mutableStateOf(true) }
     var incSubKeys by remember { mutableStateOf(false) }
@@ -169,22 +167,20 @@ private fun SendSelectDialog(
         title = { Text("اختر الإعدادات للنقل (${target.code})") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CheckRow("إضافات سحاب (JS Plugins)", incJsPlugins) { incJsPlugins = it }
-                CheckRow("سيرفرات Embed المخصصة", incEmbed) { incEmbed = it }
-                CheckRow("إضافات Stremio وإعدادات التورنت", incTorrent) { incTorrent = it }
+                CheckRow("إضافات Manifest (Stremio) وإعدادات التشغيل", incTorrent) { incTorrent = it }
                 CheckRow("التفضيلات العامة والترجمة التلقائية", incGeneral) { incGeneral = it }
                 CheckRow("مفاتيح API للترجمة (SubDL / OpenSubtitles)", incSubKeys) { incSubKeys = it }
             }
         },
         confirmButton = {
             Button(
-                enabled = !sending && (incJsPlugins || incEmbed || incTorrent || incGeneral || incSubKeys),
+                enabled = !sending && (incTorrent || incGeneral || incSubKeys),
                 onClick = {
                     sending = true
                     scope.launch {
                         val payload = InstantWatchQrSync.buildPayload(
                             sessionManager.preferences, sessionManager.torrentController?.preferences,
-                            incGeneral, incSubKeys, incEmbed, incJsPlugins, incTorrent,
+                            incGeneral, incSubKeys, incTorrent,
                         )
                         val res = InstantWatchQrSync.sendPayload(target, payload)
                         sending = false

@@ -57,7 +57,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.shape.CircleShape
-import com.saydlawy.sahab.feature.instantwatch.player.WebViewPlayerController
 import com.saydlawy.sahab.feature.instantwatch.player.Media3PlayerController
 import com.saydlawy.sahab.feature.instantwatch.player.VideoResizeMode
 import java.text.SimpleDateFormat
@@ -103,11 +102,8 @@ import androidx.compose.ui.unit.sp
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaType
 import com.saydlawy.sahab.feature.instantwatch.data.OnlineSubtitleOption
 import com.saydlawy.sahab.feature.instantwatch.data.SubtitleSourceFilter
-import com.saydlawy.sahab.feature.instantwatch.local.CustomEmbedServer
 import com.saydlawy.sahab.feature.instantwatch.domain.ResolvedPlaybackSource
 import com.saydlawy.sahab.feature.instantwatch.player.ActivePlaybackSession
-import com.saydlawy.sahab.feature.instantwatch.player.IsolatedPlayerWebView
-import com.saydlawy.sahab.feature.instantwatch.player.SniffedStream
 import com.saydlawy.sahab.feature.instantwatch.player.NativeMedia3Player
 import com.saydlawy.sahab.feature.instantwatch.player.PlayerSessionManager
 import com.saydlawy.sahab.feature.instantwatch.player.SubtitleCue
@@ -127,7 +123,6 @@ fun InstantPlayerScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val securityState by sessionManager.securityMonitor.state.collectAsState()
     val settings by sessionManager.preferences.settings.collectAsState()
     var reloadKey by remember { mutableIntStateOf(0) }
     var errorMessage by remember(session) { mutableStateOf<String?>(null) }
@@ -159,9 +154,6 @@ fun InstantPlayerScreen(
             delay(30_000L)
         }
     }
-    var embedTimerRunning by remember(session) { mutableStateOf(false) }
-    var autoSyncActive by remember(session, reloadKey) { mutableStateOf(false) }
-    var lastSavedProgressAt by remember(session) { mutableLongStateOf(0L) }
 
     // Full subtitle control panel state
     var selectedSource by remember { mutableStateOf(SubtitleSourceFilter.ALL) }
@@ -175,19 +167,10 @@ fun InstantPlayerScreen(
     var previewText by remember(session) { mutableStateOf<String?>(null) }
     val downloadedCache = remember(session) { mutableStateMapOf<String, String>() }
 
-    var showEnginePanel by remember { mutableStateOf(false) }
-    var useExoPlayer by remember(session) { mutableStateOf(false) }
-    var sniffedStreams by remember(session, reloadKey) { mutableStateOf<List<SniffedStream>>(emptyList()) }
-    var selectedSniffedStream by remember(session, reloadKey) { mutableStateOf<SniffedStream?>(null) }
-    val sniffedStream = selectedSniffedStream ?: sniffedStreams.firstOrNull()
-    var exoStatusMessage by remember(session, reloadKey) { mutableStateOf<String?>(null) }
-    val isEmbedSource = session.source is ResolvedPlaybackSource.IsolatedEmbed
-    val enginePanelFocus = remember { FocusRequester() }
     val subtitlePanelFocus = remember { FocusRequester() }
     val topBarFocus = remember { FocusRequester() }
     val playerFocus = remember { FocusRequester() }
-    val webViewController = remember(session, reloadKey) { WebViewPlayerController() }
-    val media3Controller = remember(session, reloadKey, useExoPlayer) { Media3PlayerController() }
+    val media3Controller = remember(session, reloadKey) { Media3PlayerController() }
     val torrentSettings by sessionManager.torrentBridge.settings.collectAsState()
     val audioTracks by media3Controller.audioTracks.collectAsState()
     val embeddedSubtitleTracks by media3Controller.subtitleTracks.collectAsState()
@@ -201,7 +184,7 @@ fun InstantPlayerScreen(
             resizeBadgeText = null
         }
     }
-    var nativeIsPlaying by remember(session, reloadKey, useExoPlayer) { mutableStateOf(true) }
+    var nativeIsPlaying by remember(session, reloadKey) { mutableStateOf(true) }
     val requestTopBarFocus: () -> Unit = {
         showTopBar = true
         scope.launch {
@@ -217,7 +200,7 @@ fun InstantPlayerScreen(
         runCatching { topBarFocus.requestFocus() }
     }
     // After any panel closes, return focus to the top bar instead of an arbitrary chip.
-    val anyPanelOpen = showSubtitlePanel || showEnginePanel || showTracksPanel
+    val anyPanelOpen = showSubtitlePanel || showTracksPanel
     var hadPanelOpen by remember { mutableStateOf(false) }
     LaunchedEffect(anyPanelOpen) {
         if (!anyPanelOpen) {
@@ -240,7 +223,7 @@ fun InstantPlayerScreen(
             showTopBar = false
         }
     }
-    LaunchedEffect(showTopBar, anyPanelOpen, useExoPlayer) {
+    LaunchedEffect(showTopBar, anyPanelOpen) {
         if (!showTopBar && !anyPanelOpen) {
             delay(120L)
             runCatching { playerFocus.requestFocus() }
@@ -265,17 +248,11 @@ fun InstantPlayerScreen(
         when {
             showTracksPanel -> showTracksPanel = false
             showSubtitlePanel -> showSubtitlePanel = false
-            showEnginePanel -> showEnginePanel = false
             showTopBar -> showTopBar = false
             else -> onClose()
         }
     }
 
-    LaunchedEffect(showEnginePanel) {
-        if (showEnginePanel) {
-            runCatching { enginePanelFocus.requestFocus() }
-        }
-    }
     LaunchedEffect(showTracksPanel) {
         if (showTracksPanel) {
             runCatching { tracksPanelFocus.requestFocus() }
@@ -288,20 +265,11 @@ fun InstantPlayerScreen(
         }
     }
 
-    LaunchedEffect(isEmbedSource, embedTimerRunning, autoSyncActive, subtitleCues.isNotEmpty()) {
-        if (isEmbedSource && embedTimerRunning && !autoSyncActive && subtitleCues.isNotEmpty()) {
-            while (true) {
-                delay(250L)
-                playbackPosMs += 250L
-            }
-        }
-    }
-
     LaunchedEffect(session) {
         if (!settings.autoArabicSubtitles || subtitleCues.isNotEmpty()) return@LaunchedEffect
         delay(1200L)
         if (subtitleCues.isNotEmpty()) return@LaunchedEffect
-        val hasEmbeddedArabic = !isEmbedSource && embeddedSubtitleTracks.any { track ->
+        val hasEmbeddedArabic = embeddedSubtitleTracks.any { track ->
             val l = track.label.lowercase()
             l.contains("arab") || l.contains("عرب") || l == "ar" || l == "ara"
         }
@@ -338,7 +306,6 @@ fun InstantPlayerScreen(
                 val synced = SubtitleSyncEngine.syncByDuration(parsed, playbackDurMs)
                 subtitleCues = if (synced.applied) synced.cues else parsed
                 subtitlesVisible = true
-                if (isEmbedSource) embedTimerRunning = true
                 onlineStatus = if (synced.applied) {
                     "تم تركيب ومزامنة: ${opt.label} (${synced.label})"
                 } else {
@@ -357,9 +324,6 @@ fun InstantPlayerScreen(
             subtitleCues = loaded
             subtitlesVisible = true
             onlineStatus = if (loaded.isNotEmpty()) "تم تحميل ${loaded.size} سطر من الجهاز." else "الملف فارغ أو غير مدعوم."
-            if (isEmbedSource && loaded.isNotEmpty()) {
-                embedTimerRunning = true
-            }
         }
     }
 
@@ -404,7 +368,6 @@ fun InstantPlayerScreen(
                     Button(
                         onClick = {
                             errorMessage = null
-                            sessionManager.securityMonitor.clearFailure()
                             reloadKey++
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Palette.Royal),
@@ -448,86 +411,6 @@ fun InstantPlayerScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                is ResolvedPlaybackSource.IsolatedEmbed -> {
-                    val activeEmbedUrl = src.embedUrl
-                    val isDirectEmbedStream = remember(activeEmbedUrl) {
-                        CustomEmbedServer.isDirectStreamUrl(activeEmbedUrl)
-                    }
-                    val captured = sniffedStream
-                    val exoUrl = when {
-                        isDirectEmbedStream -> activeEmbedUrl
-                        useExoPlayer && captured != null -> captured.url
-                        else -> null
-                    }
-                    if (exoUrl != null) {
-                        NativeMedia3Player(
-                            streamUrl = exoUrl,
-                            onRequestExitFocus = requestTopBarFocus,
-                            focusRequester = playerFocus,
-                            controller = media3Controller,
-                            showInternalOsd = false,
-                            onToggleOverlay = {
-                                showTopBar = !showTopBar
-                                if (showTopBar) controlsPing++
-                            },
-                            onPlaybackStateChanged = { playing, dur ->
-                                nativeIsPlaying = playing
-                                if (dur > 0L) playbackDurMs = dur
-                            },
-                            subtitle = src.subtitle,
-                            resumePositionMs = playbackPosMs.takeIf { it > 0L } ?: session.resumePositionMs,
-                            onProgressUpdate = { pos, dur ->
-                                playbackPosMs = pos
-                                if (dur > 0L) playbackDurMs = dur
-                                onProgressUpdate(pos, dur)
-                            },
-                            onPlaybackError = { err ->
-                                exoStatusMessage = "رفض السيرفر التشغيل في ExoPlayer: $err"
-                                useExoPlayer = false
-                                showEnginePanel = true
-                            },
-                            headers = if (isDirectEmbedStream) emptyMap() else captured?.headers.orEmpty(),
-                            onPositionTick = { pos ->
-                                autoSyncActive = true
-                                playbackPosMs = pos
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        IsolatedPlayerWebView(
-                            embedUrl = activeEmbedUrl,
-                            reloadKey = reloadKey,
-                            navigationGuard = sessionManager.navigationGuard,
-                            securityPolicy = sessionManager.webViewSecurityPolicy,
-                            securityMonitor = sessionManager.securityMonitor,
-                            onPlaybackError = { err -> errorMessage = err },
-                            onStreamSniffed = { stream ->
-                                if (sniffedStreams.none { it.url == stream.url }) {
-                                    sniffedStreams = sniffedStreams + stream
-                                    if (selectedSniffedStream == null) {
-                                        selectedSniffedStream = stream
-                                    }
-                                }
-                                exoStatusMessage = null
-                            },
-                            onRequestExitFocus = requestTopBarFocus,
-                            focusRequester = playerFocus,
-                            controller = webViewController,
-                            onPlaybackSync = { sync ->
-                                autoSyncActive = true
-                                playbackPosMs = sync.positionMs
-                                if (sync.durationMs > 0L) playbackDurMs = sync.durationMs
-                                embedTimerRunning = sync.isPlaying
-                                val now = System.currentTimeMillis()
-                                if (sync.durationMs > 60_000L && sync.positionMs > 0L && now - lastSavedProgressAt > 10_000L) {
-                                    lastSavedProgressAt = now
-                                    onProgressUpdate(sync.positionMs, sync.durationMs)
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
                 is ResolvedPlaybackSource.Rejected -> {
                     errorMessage = src.reason
                 }
@@ -540,26 +423,15 @@ fun InstantPlayerScreen(
                 fontSizeSp = subtitleFontSizeSp,
                 visible = subtitlesVisible,
             )
-            val gestureNativeActive = session.source is ResolvedPlaybackSource.NativeMedia3 ||
-                (useExoPlayer && sniffedStream != null)
             TouchGestureOverlay(
                 enabled = !isTvDevice && !inPipMode && !anyPanelOpen,
                 onSingleTap = {
                     showTopBar = !showTopBar
                     if (showTopBar) controlsPing++
                 },
-                onDoubleTapLeft = {
-                    if (gestureNativeActive) media3Controller.seekBy(-10)
-                    else webViewController.seekBy(-10)
-                },
-                onDoubleTapRight = {
-                    if (gestureNativeActive) media3Controller.seekBy(10)
-                    else webViewController.seekBy(10)
-                },
-                onDoubleTapCenter = {
-                    if (gestureNativeActive) media3Controller.togglePlayback()
-                    else webViewController.togglePlayback()
-                },
+                onDoubleTapLeft = { media3Controller.seekBy(-10) },
+                onDoubleTapRight = { media3Controller.seekBy(10) },
+                onDoubleTapCenter = { media3Controller.togglePlayback() },
             )
         }
 
@@ -615,21 +487,20 @@ fun InstantPlayerScreen(
 
             // 2. Floating Bottom Pure-Black Glass Card (exact match to target screenshot)
             run {
-                val isNativeActive = !isEmbedSource || useExoPlayer
-                val isCurrentlyPlaying = if (isNativeActive) nativeIsPlaying else embedTimerRunning
+                val isCurrentlyPlaying = nativeIsPlaying
                 val triggerTogglePlay = {
                     controlsPing++
-                    if (isNativeActive) media3Controller.togglePlayback() else webViewController.togglePlayback()
+                    media3Controller.togglePlayback()
                 }
                 val triggerSeekDelta: (Int) -> Unit = { delta ->
                     controlsPing++
-                    if (isNativeActive) media3Controller.seekBy(delta) else webViewController.seekBy(delta)
+                    media3Controller.seekBy(delta)
                 }
                 val triggerSeekTo: (Long) -> Unit = { targetMs ->
                     controlsPing++
                     val clamped = if (playbackDurMs > 0L) targetMs.coerceIn(0L, playbackDurMs) else targetMs.coerceAtLeast(0L)
                     playbackPosMs = clamped
-                    if (isNativeActive) media3Controller.seekTo(clamped) else webViewController.seekTo(clamped)
+                    media3Controller.seekTo(clamped)
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Column(
@@ -829,50 +700,27 @@ fun InstantPlayerScreen(
                                     },
                                 )
                                 CinemaIconSquareButton(
-                                    iconType = "quality",
-                                    active = useExoPlayer || sniffedStream != null,
+                                    iconType = "audio",
+                                    active = audioTracks.size > 1 || embeddedSubtitleTracks.isNotEmpty(),
                                     onClick = {
                                         controlsPing++
-                                        showEnginePanel = !showEnginePanel
-                                        if (showEnginePanel) {
+                                        showTracksPanel = !showTracksPanel
+                                        if (showTracksPanel) {
                                             showSubtitlePanel = false
-                                            showTracksPanel = false
                                         }
                                     },
                                 )
-                                if (isNativeActive) {
-                                    CinemaIconSquareButton(
-                                        iconType = "audio",
-                                        active = audioTracks.size > 1 || embeddedSubtitleTracks.isNotEmpty(),
-                                        onClick = {
-                                            controlsPing++
-                                            showTracksPanel = !showTracksPanel
-                                            if (showTracksPanel) {
-                                                    showSubtitlePanel = false
-                                                showEnginePanel = false
-                                            }
-                                        },
-                                    )
-                                    CinemaIconSquareButton(
-                                        iconType = "resize",
-                                        active = videoResizeMode != VideoResizeMode.FIT,
-                                        onClick = {
-                                            controlsPing++
-                                            val modes = VideoResizeMode.entries
-                                            val next = modes[(modes.indexOf(videoResizeMode) + 1) % modes.size]
-                                            media3Controller.cycleResizeMode()
-                                            resizeBadgeText = "الأبعاد: ${next.labelAr}"
-                                        },
-                                    )
-                                } else {
-                                    CinemaIconSquareButton(
-                                        iconType = "audio",
-                                        onClick = {
-                                            controlsPing++
-                                            webViewController.toggleMute()
-                                        },
-                                    )
-                                }
+                                CinemaIconSquareButton(
+                                    iconType = "resize",
+                                    active = videoResizeMode != VideoResizeMode.FIT,
+                                    onClick = {
+                                        controlsPing++
+                                        val modes = VideoResizeMode.entries
+                                        val next = modes[(modes.indexOf(videoResizeMode) + 1) % modes.size]
+                                        media3Controller.cycleResizeMode()
+                                        resizeBadgeText = "الأبعاد: ${next.labelAr}"
+                                    },
+                                )
                             }
                         } else {
                             // Landscape / TV: Single non-overlapping row (tools on start, transport on end/center)
@@ -898,50 +746,27 @@ fun InstantPlayerScreen(
                                         },
                                     )
                                     CinemaIconSquareButton(
-                                        iconType = "quality",
-                                        active = useExoPlayer || sniffedStream != null,
+                                        iconType = "audio",
+                                        active = audioTracks.size > 1 || embeddedSubtitleTracks.isNotEmpty(),
                                         onClick = {
                                             controlsPing++
-                                            showEnginePanel = !showEnginePanel
-                                            if (showEnginePanel) {
-                                                    showSubtitlePanel = false
-                                                showTracksPanel = false
+                                            showTracksPanel = !showTracksPanel
+                                            if (showTracksPanel) {
+                                                showSubtitlePanel = false
                                             }
                                         },
                                     )
-                                    if (isNativeActive) {
-                                        CinemaIconSquareButton(
-                                            iconType = "audio",
-                                            active = audioTracks.size > 1 || embeddedSubtitleTracks.isNotEmpty(),
-                                            onClick = {
-                                                controlsPing++
-                                                showTracksPanel = !showTracksPanel
-                                                if (showTracksPanel) {
-                                                            showSubtitlePanel = false
-                                                    showEnginePanel = false
-                                                }
-                                            },
-                                        )
-                                        CinemaIconSquareButton(
-                                            iconType = "resize",
-                                            active = videoResizeMode != VideoResizeMode.FIT,
-                                            onClick = {
-                                                controlsPing++
-                                                val modes = VideoResizeMode.entries
-                                                val next = modes[(modes.indexOf(videoResizeMode) + 1) % modes.size]
-                                                media3Controller.cycleResizeMode()
-                                                resizeBadgeText = "الأبعاد: ${next.labelAr}"
-                                            },
-                                        )
-                                    } else {
-                                        CinemaIconSquareButton(
-                                            iconType = "audio",
-                                            onClick = {
-                                                controlsPing++
-                                                webViewController.toggleMute()
-                                            },
-                                        )
-                                    }
+                                    CinemaIconSquareButton(
+                                        iconType = "resize",
+                                        active = videoResizeMode != VideoResizeMode.FIT,
+                                        onClick = {
+                                            controlsPing++
+                                            val modes = VideoResizeMode.entries
+                                            val next = modes[(modes.indexOf(videoResizeMode) + 1) % modes.size]
+                                            media3Controller.cycleResizeMode()
+                                            resizeBadgeText = "الأبعاد: ${next.labelAr}"
+                                        },
+                                    )
                                 }
 
                                 Row(
@@ -1006,211 +831,6 @@ fun InstantPlayerScreen(
                     .align(Alignment.TopEnd)
                     .padding(14.dp),
             )
-        }
-
-        if (showEnginePanel && isEmbedSource) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 16.dp)
-                    .onPreviewKeyEvent { it.key == Key.DirectionLeft || it.key == Key.DirectionRight }
-                    .widthIn(max = 360.dp)
-                    .heightIn(max = 460.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Palette.DialogBg)
-                    .verticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "اختر مشغل الفيديو",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    CompactBarChip(
-                        label = "إغلاق",
-                        bgColor = Palette.CardSurfaceElevated,
-                        textColor = Palette.Glow,
-                        onClick = { showEnginePanel = false },
-                    )
-                }
-
-                // Option 1: WebView
-                run {
-                    val active = !useExoPlayer
-                    var focused by remember { mutableStateOf(false) }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(enginePanelFocus)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Palette.Glow else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .background(if (active) Palette.Royal else if (focused) Palette.CardBorderIdle else Palette.CardSurfaceElevated)
-                            .onFocusChanged { focused = it.isFocused }
-                            .clickable {
-                                useExoPlayer = false
-                                showEnginePanel = false
-                            }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = if (active) "مشغل الويب المحمي (WebView)  ✓" else "مشغل الويب المحمي (WebView)",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "الأكثر استقراراً مع السيرفرات المحمية + مزامنة تلقائية للترجمة وحظر للإعلانات.",
-                            color = Palette.Text,
-                            fontSize = 11.sp,
-                        )
-                    }
-                }
-
-                // Option 2: ExoPlayer
-                run {
-                    val active = useExoPlayer
-                    val ready = sniffedStream != null
-                    var focused by remember { mutableStateOf(false) }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                width = if (focused) 2.dp else 0.dp,
-                                color = if (focused) Palette.Glow else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .background(if (active) Color(0xFF059669) else if (focused) Palette.CardBorderIdle else Palette.CardSurfaceElevated)
-                            .onFocusChanged { focused = it.isFocused }
-                            .clickable {
-                                if (ready) {
-                                    exoStatusMessage = null
-                                    useExoPlayer = true
-                                    showEnginePanel = false
-                                } else {
-                                    exoStatusMessage = "شغّل الفيديو في WebView لثوانٍ أولاً حتى يتم التقاط رابط البث (.m3u8)."
-                                }
-                            }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = when {
-                                active -> "المشغل الأصلي (ExoPlayer)  ✓"
-                                ready -> "المشغل الأصلي (ExoPlayer) — جاهز ✓"
-                                else -> "المشغل الأصلي (ExoPlayer) — بانتظار الرابط"
-                            },
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = if (ready) {
-                                "تم التقاط ${sniffedStreams.size} رابط بث مباشر مع الـ Cookies. اضغط للتبديل إلى ExoPlayer."
-                            } else {
-                                "ينتظر التقاط رابط البث (.m3u8) من السيرفر؛ ابدأ تشغيل الفيديو في WebView ثم جرّب التبديل."
-                            },
-                            color = if (ready) Color(0xFFA7F3D0) else Palette.TextDim,
-                            fontSize = 11.sp,
-                        )
-                    }
-                }
-
-                if (sniffedStreams.isNotEmpty()) {
-                    Text(
-                        text = "الجودات / الروابط الملتقطة (${sniffedStreams.size})",
-                        color = Palette.TextDim,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    sniffedStreams.forEachIndexed { idx, stream ->
-                        val isSelected = useExoPlayer && sniffedStream?.url == stream.url
-                        var qFocused by remember { mutableStateOf(false) }
-                        val label = stream.label.ifBlank { "رابط #${idx + 1}" }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(
-                                    width = if (qFocused) 2.dp else 0.dp,
-                                    color = if (qFocused) Palette.Glow else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp),
-                                )
-                                .background(
-                                    when {
-                                        isSelected -> Color(0xFF065F46)
-                                        qFocused -> Palette.CardBorderIdle
-                                        else -> Palette.CardSurfaceElevated
-                                    },
-                                )
-                                .onFocusChanged { qFocused = it.isFocused }
-                                .clickable {
-                                    selectedSniffedStream = stream
-                                    exoStatusMessage = null
-                                    useExoPlayer = true
-                                    showEnginePanel = false
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "${idx + 1}. $label",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            )
-                            if (isSelected) {
-                                Text(
-                                    text = "نشط ✓",
-                                    color = Color(0xFF6EE7B7),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (!exoStatusMessage.isNullOrBlank()) {
-                    Text(
-                        text = exoStatusMessage.orEmpty(),
-                        color = Palette.Danger,
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF450A0A))
-                            .padding(8.dp),
-                    )
-                }
-            }
-        }
-
-        resizeBadgeText?.let { badge ->
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 74.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xE60F172A))
-                    .border(1.dp, Palette.FocusCyan, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Text(text = badge, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
         }
 
         if (showTracksPanel) {
@@ -1382,9 +1002,6 @@ fun InstantPlayerScreen(
                 visible = subtitlesVisible,
                 offsetMs = subtitleOffsetMs,
                 fontSizeSp = subtitleFontSizeSp,
-                isEmbedSource = isEmbedSource,
-                embedTimerRunning = embedTimerRunning,
-                autoSyncActive = autoSyncActive,
                 selectedSource = selectedSource,
                 manualQuery = manualQuery,
                 onlineSearching = onlineSearching,
@@ -1466,7 +1083,6 @@ fun InstantPlayerScreen(
                             subtitleCues = parsed
                             subtitlesVisible = true
                             onlineStatus = "تم تفعيل: ${option.label} (${parsed.size} سطر)"
-                            if (isEmbedSource) embedTimerRunning = true
                         } else {
                             onlineStatus = "تعذر تحميل هذه الترجمة، جرّب خياراً آخر."
                         }
@@ -1496,8 +1112,6 @@ fun InstantPlayerScreen(
                 onAdjustFontSize = { delta ->
                     subtitleFontSizeSp = (subtitleFontSizeSp + delta).coerceIn(12, 32)
                 },
-                onToggleEmbedTimer = { embedTimerRunning = !embedTimerRunning },
-                onResetEmbedTimer = { playbackPosMs = 0L },
                 onClose = { showSubtitlePanel = false },
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -1551,9 +1165,6 @@ private fun SubtitleSyncControlPanel(
     visible: Boolean,
     offsetMs: Long,
     fontSizeSp: Int,
-    isEmbedSource: Boolean,
-    embedTimerRunning: Boolean,
-    autoSyncActive: Boolean,
     selectedSource: SubtitleSourceFilter,
     manualQuery: String,
     onlineSearching: Boolean,
@@ -1573,8 +1184,6 @@ private fun SubtitleSyncControlPanel(
     onAutoSyncDuration: () -> Unit,
     onSnapSpeechStart: () -> Unit,
     onAdjustFontSize: (Int) -> Unit,
-    onToggleEmbedTimer: () -> Unit,
-    onResetEmbedTimer: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1813,8 +1422,8 @@ private fun SubtitleSyncControlPanel(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (autoSyncActive) "مزامنة تلقائية ✓" else "مؤقت يدوي",
-                color = if (autoSyncActive) Palette.Emerald else Palette.Gold,
+                text = "مزامنة تلقائية ✓",
+                color = Palette.Emerald,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1865,32 +1474,6 @@ private fun SubtitleSyncControlPanel(
             }
         }
 
-        if (isEmbedSource && hasSubtitles) {
-            HorizontalDivider(color = Palette.CardSurfaceElevated)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onToggleEmbedTimer,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = if (embedTimerRunning) "إيقاف المؤقت" else "تشغيل المؤقت",
-                        color = Palette.Emerald,
-                        fontSize = 12.sp,
-                    )
-                }
-                OutlinedButton(
-                    onClick = onResetEmbedTimer,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("تصفير الوقت", color = Palette.Danger, fontSize = 12.sp)
-                }
-            }
-        }
     }
 }
 
