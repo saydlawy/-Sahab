@@ -1130,6 +1130,7 @@ fun InstantWatchScreen(
                 }
             }
         }
+            }
         }
         if (!useTopTabBar) {
             InstantSubTabBar(
