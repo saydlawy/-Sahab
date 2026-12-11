@@ -397,7 +397,12 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
             }
 
             override fun onPlayerError(e: PlaybackException) {
-                vm.onPlayerError(e.errorCodeName, extractHttpResponseCode(e))
+                val httpCode = extractHttpResponseCode(e)
+                if (httpCode == 401 || httpCode == 403 || httpCode == 458) {
+                    runCatching { exo.stop() }
+                    SahabPlayer.resetConnections(exo)
+                }
+                vm.onPlayerError(e.errorCodeName, httpCode)
             }
 
             override fun onTracksChanged(newTracks: Tracks) {
@@ -428,11 +433,12 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
         if (hasPreparedFirst && !isPlayerReleased) {
             exo.stop()
             exo.clearMediaItems()
+            SahabPlayer.resetConnections(exo)
         }
         if (ui.autoReconnectCount > 0) {
             delay(1_100)
-        } else if (currentIsLive && hasPreparedFirst && ui.retryKey == 0) {
-            delay(280L)
+        } else if (hasPreparedFirst && ui.retryKey == 0) {
+            delay(300L)
         }
         if (isPlayerReleased) return@LaunchedEffect
         val url = try {

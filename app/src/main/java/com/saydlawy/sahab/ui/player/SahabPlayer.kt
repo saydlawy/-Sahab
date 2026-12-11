@@ -11,6 +11,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -22,9 +23,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -107,14 +112,23 @@ object SahabPlayer {
         java.util.IdentityHashMap<ExoPlayer, ExoPlayerLeaseHandle>(),
     )
 
+    private const val PLAYER_USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
     private class ExoPlayerLeaseHandle(
         private val player: ExoPlayer,
         override val role: PlayerRole,
+        private val httpClient: OkHttpClient,
     ) : LeasedPlayerHandle {
         private val released = AtomicBoolean(false)
 
         @Volatile
         var onRevoked: (() -> Unit)? = null
+
+        fun resetNetworkConnections() {
+            runCatching { httpClient.dispatcher.cancelAll() }
+            runCatching { httpClient.connectionPool.evictAll() }
+        }
 
         override fun stopAndRelease() {
             if (!released.compareAndSet(false, true)) return
@@ -124,7 +138,14 @@ object SahabPlayer {
             runCatching { player.stop() }
             runCatching { player.clearMediaItems() }
             runCatching { player.release() }
+            resetNetworkConnections()
         }
+    }
+
+    /** Force-closes idle/active OkHttp sockets belonging to [player] before switching streams or retrying. */
+    fun resetConnections(player: ExoPlayer?) {
+        if (player == null) return
+        playerHandles[player]?.resetNetworkConnections()
     }
 
     /**
@@ -197,11 +218,23 @@ object SahabPlayer {
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
             )
 
-        // LIVE-01: live segments/playlists must never go through the shared 50 MB OkHttp disk cache
-        // (stale .m3u8 + disk write latency). newBuilder() keeps the shared connection pool/dispatcher.
-        val httpClient = if (isLive) client.newBuilder().cache(null).build() else client
+        // Isolate playback sockets from the shared AppContainer pool so stopping/switching streams
+        // tears down the previous TCP session cleanly (prevents 403 device-limit rejections on IPTV servers),
+        // and disable OkHttp's disk cache for both Live and VOD to avoid Range/SimpleCache conflicts.
+        val playerDispatcher = Dispatcher().apply {
+            maxRequests = 8
+            maxRequestsPerHost = 2
+        }
+        val playerPool = ConnectionPool(2, 15, TimeUnit.SECONDS)
+        val httpClient = client.newBuilder()
+            .cache(null)
+            .dispatcher(playerDispatcher)
+            .connectionPool(playerPool)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
         val httpFactory = OkHttpDataSource.Factory(httpClient)
-            .setUserAgent("Sahab/1.0 (Android)")
+            .setUserAgent(PLAYER_USER_AGENT)
 
         val dataSourceFactory: DataSource.Factory = if (!isLive) {
             val cache = simpleCache
@@ -225,9 +258,21 @@ object SahabPlayer {
             httpFactory
         }
 
+        val errorPolicy = object : DefaultLoadErrorHandlingPolicy(if (isLive) 4 else 2) {
+            override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+                val ex = loadErrorInfo.exception
+                if (ex is HttpDataSource.InvalidResponseCodeException &&
+                    (ex.responseCode == 401 || ex.responseCode == 403 || ex.responseCode == 458)
+                ) {
+                    return C.TIME_UNSET
+                }
+                return super.getRetryDelayMsFor(loadErrorInfo)
+            }
+        }
+
         val sources = DefaultMediaSourceFactory(appContext, extractors)
             .setDataSourceFactory(dataSourceFactory)
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (isLive) 6 else 3))
+            .setLoadErrorHandlingPolicy(errorPolicy)
             .apply {
                 if (isLive) {
                     // LIVE-01: never speed up / slow down live playback to chase the live edge.
@@ -287,7 +332,7 @@ object SahabPlayer {
             .build()
             .also { created ->
                 val role = if (isPreview) PlayerRole.PREVIEW else PlayerRole.FULLSCREEN
-                val handle = ExoPlayerLeaseHandle(created, role)
+                val handle = ExoPlayerLeaseHandle(created, role, httpClient)
                 playerHandles[created] = handle
                 leaseCoordinator.acquire(handle)
             }

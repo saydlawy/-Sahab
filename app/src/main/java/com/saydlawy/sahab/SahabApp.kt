@@ -87,7 +87,12 @@ class AppContainer(context: Context) {
         .readTimeout(90, TimeUnit.SECONDS)
         .addInterceptor(CleartextGuardInterceptor())
         .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+            val req = chain.request()
+            if (req.header("User-Agent") != null) {
+                chain.proceed(req)
+            } else {
+                chain.proceed(req.newBuilder().header("User-Agent", USER_AGENT).build())
+            }
         }
         .addInterceptor(RetryInterceptor())
         .build()
