@@ -278,7 +278,7 @@ fun InstantPlayerScreen(
             ?: sessionManager.tmdbRepository
                 .getDetails(session.item.tmdbId, session.item.mediaType)
                 ?.imdbId
-        val found = sessionManager.onlineSubtitleFetcher.searchArabic(
+        val fetcherFound = sessionManager.onlineSubtitleFetcher.searchArabic(
             tmdbId = session.item.tmdbId,
             imdbId = resolvedImdbId,
             isTv = session.item.mediaType == InstantMediaType.TV,
@@ -289,6 +289,30 @@ fun InstantPlayerScreen(
             openSubtitlesApiKey = settings.openSubtitlesApiKey,
             releaseHint = session.releaseHint,
         )
+        val addonSubs = if (!resolvedImdbId.isNullOrBlank()) {
+            runCatching {
+                sessionManager.torrentBridge.fetchSubtitles(
+                    mediaType = if (session.item.mediaType == InstantMediaType.TV) "series" else "movie",
+                    imdbId = resolvedImdbId,
+                    season = session.seasonNumber,
+                    episode = session.episodeNumber,
+                )
+            }.getOrDefault(emptyList())
+                .filter { sub ->
+                    val l = sub.lang.lowercase()
+                    l.startsWith("ar") || l.contains("arab")
+                }
+                .map { sub ->
+                    OnlineSubtitleOption(
+                        id = "addon_sub_${sub.id}",
+                        label = "${sub.addonName.ifBlank { "Addon" }} • ${sub.lang}",
+                        sourceTag = sub.addonName.ifBlank { "Addon" },
+                        url = sub.url,
+                        format = if (sub.url.contains(".vtt", ignoreCase = true)) "VTT" else "SRT",
+                    )
+                }
+        } else emptyList()
+        val found = (addonSubs + fetcherFound).distinctBy { it.url }
         if (found.isEmpty()) return@LaunchedEffect
         onlineOptions = found
 
@@ -1020,7 +1044,7 @@ fun InstantPlayerScreen(
                             ?: sessionManager.tmdbRepository
                                 .getDetails(session.item.tmdbId, session.item.mediaType)
                                 ?.imdbId
-                        val found = sessionManager.onlineSubtitleFetcher.searchArabic(
+                        val fetcherFound = sessionManager.onlineSubtitleFetcher.searchArabic(
                             tmdbId = session.item.tmdbId,
                             imdbId = resolvedImdbId,
                             isTv = session.item.mediaType == InstantMediaType.TV,
@@ -1032,6 +1056,30 @@ fun InstantPlayerScreen(
                             openSubtitlesApiKey = settings.openSubtitlesApiKey,
                             releaseHint = session.releaseHint,
                         )
+                        val addonSubs = if (!resolvedImdbId.isNullOrBlank() && selectedSource == SubtitleSourceFilter.ALL) {
+                            runCatching {
+                                sessionManager.torrentBridge.fetchSubtitles(
+                                    mediaType = if (session.item.mediaType == InstantMediaType.TV) "series" else "movie",
+                                    imdbId = resolvedImdbId,
+                                    season = session.seasonNumber,
+                                    episode = session.episodeNumber,
+                                )
+                            }.getOrDefault(emptyList())
+                                .sortedByDescending { sub ->
+                                    val l = sub.lang.lowercase()
+                                    if (l.startsWith("ar") || l.contains("arab")) 1 else 0
+                                }
+                                .map { sub ->
+                                    OnlineSubtitleOption(
+                                        id = "addon_sub_${sub.id}",
+                                        label = "${sub.addonName.ifBlank { "Addon" }} • ${sub.lang}",
+                                        sourceTag = sub.addonName.ifBlank { "Addon" },
+                                        url = sub.url,
+                                        format = if (sub.url.contains(".vtt", ignoreCase = true)) "VTT" else "SRT",
+                                    )
+                                }
+                        } else emptyList()
+                        val found = (addonSubs + fetcherFound).distinctBy { it.url }
                         onlineOptions = found
                         onlineStatus = when {
                             found.isNotEmpty() -> "تم العثور على ${found.size} ترجمة، اضغط معاينة أو تطبيق:"

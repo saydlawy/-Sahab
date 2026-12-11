@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,7 @@ fun InstantWatchScreen(
 ) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
+    val uriHandler = LocalUriHandler.current
     val config = LocalConfiguration.current
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTv = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -149,6 +151,46 @@ fun InstantWatchScreen(
         }
     }
     val selectedCatalog = catalogOptions.firstOrNull { it.id == selectedCatalogId } ?: catalogOptions.first()
+    val activeGenreOptions = remember(selectedCatalog, genreOptions) {
+        val rowGenres = selectedCatalog.addonRow?.genres.orEmpty()
+        if (rowGenres.isNotEmpty()) {
+            listOf(StremioGenreOption(null, "الافتراضي")) +
+                rowGenres.mapIndexed { idx, g -> StremioGenreOption(idx + 1, g) }
+        } else {
+            genreOptions
+        }
+    }
+    var addonDiscoverItems by remember { mutableStateOf<List<AddonCatalogItem>>(emptyList()) }
+    var addonDiscoverLoading by remember { mutableStateOf(false) }
+    var addonDiscoverHasMore by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedCatalog.id, selectedGenre.label, isDiscoverMode) {
+        val row = selectedCatalog.addonRow
+        if (!isDiscoverMode || row == null) {
+            addonDiscoverItems = emptyList()
+            addonDiscoverHasMore = false
+            return@LaunchedEffect
+        }
+        if (selectedGenre.id == null) {
+            addonDiscoverItems = row.items
+            addonDiscoverHasMore = row.supportsSkip && row.addonId.isNotBlank() && row.catalogId.isNotBlank() && row.items.isNotEmpty()
+        } else if (row.addonId.isNotBlank() && row.catalogId.isNotBlank()) {
+            addonDiscoverLoading = true
+            val fetched = runCatching {
+                sessionManager.addonCacheRepository.loadDiscoverPage(
+                    addonId = row.addonId,
+                    catalogType = row.type,
+                    catalogId = row.catalogId,
+                    genre = selectedGenre.label,
+                    skip = 0,
+                )
+            }.getOrDefault(emptyList())
+            addonDiscoverItems = fetched
+            addonDiscoverHasMore = row.supportsSkip && fetched.isNotEmpty()
+            addonDiscoverLoading = false
+        }
+    }
+
     var playsItems by remember { mutableStateOf<List<InstantMediaItem>>(emptyList()) }
     var isPlaysLoading by remember { mutableStateOf(false) }
     var focusedItem by remember { mutableStateOf<InstantMediaItem?>(null) }
@@ -287,7 +329,7 @@ fun InstantWatchScreen(
             var streamTargetId = addonItem.id
             var streamTargetType = addonItem.type
             if (!isLiveChannel) {
-                val addonMeta = sessionManager.torrentBridge.fetchAddonMeta(
+                val addonMeta = sessionManager.addonCacheRepository.getAddonMetaCached(
                     addonId = addonItem.addonId,
                     type = addonItem.type,
                     itemId = addonItem.id,
@@ -597,6 +639,14 @@ fun InstantWatchScreen(
                 resolvingTorrentId = resolvingTorrentId,
                 torrentError = torrentError,
                 onSelectTorrentStream = { candidate ->
+                    if (candidate.isExternalOnly) {
+                        val extUrl = candidate.externalUrl
+                        if (!extUrl.isNullOrBlank()) {
+                            runCatching { uriHandler.openUri(extUrl) }
+                                .onFailure { torrentError = "تعذّر فتح الرابط الخارجي" }
+                        }
+                        return@InstantMediaDetailScreen
+                    }
                     val target = activeTarget ?: return@InstantMediaDetailScreen
                     val (tItem, tSeason, tEp) = target
                     resolvingTorrentId = candidate.id
@@ -775,47 +825,76 @@ fun InstantWatchScreen(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
             }
+            "settings" -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = horizontalPad),
+                ) {
+                    item(key = "iw_settings_panel") {
+                        InstantWatchSettingsPanel(sessionManager = sessionManager)
+                    }
+                }
+            }
             "library" -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().weight(1f),
-                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = horizontalPad),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    item {
+                    item(key = "lib_watchlists") {
+                        CustomWatchlistsCarouselSection(
+                            watchlists = customWatchlists,
+                            horizontalPad = horizontalPad,
+                            onCreateClick = { showCreateWatchlistDialog = true },
+                            onOpenWatchlist = { wl ->
+                                if (wl.kind == InstantCustomWatchlist.KIND_ACTOR && wl.personId != null) {
+                                    navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.Person(wl.personId, wl.name)))
+                                } else {
+                                    navigateTo(InstantWatchRoute.Browse(InstantBrowseTarget.CustomList(wl)))
+                                }
+                            },
+                            onDeleteWatchlist = { id -> sessionManager.preferences.deleteCustomWatchlist(id) },
+                        )
+                    }
+                    item(key = "lib_recent_header") {
                         Text(
-                            text = "مكتبتي وآخر المشاهدات",
+                            text = "إكمال المشاهدة وآخر المشاهدات",
                             color = Palette.Text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = horizontalPad),
                         )
                     }
                     if (recentHistory.isEmpty()) {
-                        item {
+                        item(key = "lib_recent_empty") {
                             Text(
                                 text = "لا توجد عناصر محفوظة في سجل المشاهدة بعد.",
                                 color = Palette.TextDim,
                                 fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = horizontalPad),
                             )
                         }
                     } else {
                         items(recentHistory, key = { "lib_${it.contentKey}" }) { entry ->
-                            RecentWatchCard(
-                                entry = entry,
-                                onClick = {
-                                    val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
-                                    handleMediaSelected(
-                                        InstantMediaItem(
-                                            tmdbId = entry.tmdbId,
-                                            mediaType = type,
-                                            title = entry.title,
-                                            originalTitle = entry.originalTitle ?: entry.title,
-                                            releaseYear = entry.releaseYear,
-                                            posterUrl = entry.posterUrl,
-                                            imdbId = entry.imdbId,
-                                        ),
-                                    )
-                                },
-                            )
+                            Box(modifier = Modifier.padding(horizontal = horizontalPad)) {
+                                RecentWatchCard(
+                                    entry = entry,
+                                    onClick = {
+                                        val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
+                                        handleMediaSelected(
+                                            InstantMediaItem(
+                                                tmdbId = entry.tmdbId,
+                                                mediaType = type,
+                                                title = entry.title,
+                                                originalTitle = entry.originalTitle ?: entry.title,
+                                                releaseYear = entry.releaseYear,
+                                                posterUrl = entry.posterUrl,
+                                                imdbId = entry.imdbId,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -863,9 +942,10 @@ fun InstantWatchScreen(
                     selectedCatalog = selectedCatalog,
                     onCatalogSelected = {
                         selectedCatalogId = it.id
+                        selectedGenre = StremioGenreOption(null, "الافتراضي")
                         isDiscoverMode = true
                     },
-                    genreOptions = genreOptions,
+                    genreOptions = activeGenreOptions,
                     selectedGenre = selectedGenre,
                     onGenreSelected = {
                         selectedGenre = it
@@ -875,7 +955,7 @@ fun InstantWatchScreen(
                     horizontalPad = horizontalPad,
                 )
             }
-            if (isFeedLoading || isPlaysLoading) {
+            if (isFeedLoading || isPlaysLoading || addonDiscoverLoading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Palette.FocusCyan)
@@ -1077,7 +1157,12 @@ fun InstantWatchScreen(
             } else {
                 val gridItems: List<StremioGridItem> = when {
                     selectedCatalog.addonRow != null -> {
-                        selectedCatalog.addonRow.items.map { StremioGridItem.Addon(it) }
+                        val source = if (addonDiscoverItems.isNotEmpty() || selectedGenre.id != null) {
+                            addonDiscoverItems
+                        } else {
+                            selectedCatalog.addonRow.items
+                        }
+                        source.map { StremioGridItem.Addon(it) }
                     }
                     selectedType == StremioTypeFilter.PLAYS -> {
                         playsItems.map { StremioGridItem.Tmdb(it) }
@@ -1127,6 +1212,47 @@ fun InstantWatchScreen(
                         onSelectTmdb = ::handleMediaSelected,
                         onSelectAddon = ::handleAddonItemSelected,
                     )
+                    val activeAddonRow = selectedCatalog.addonRow
+                    if (activeAddonRow != null && addonDiscoverHasMore && !addonDiscoverLoading) {
+                        item(key = "addon_discover_load_more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        scope.launch {
+                                            addonDiscoverLoading = true
+                                            val next = runCatching {
+                                                sessionManager.addonCacheRepository.loadDiscoverPage(
+                                                    addonId = activeAddonRow.addonId,
+                                                    catalogType = activeAddonRow.type,
+                                                    catalogId = activeAddonRow.catalogId,
+                                                    genre = selectedGenre.id?.let { selectedGenre.label },
+                                                    skip = addonDiscoverItems.size,
+                                                )
+                                            }.getOrDefault(emptyList())
+                                            val merged = (addonDiscoverItems + next).distinctBy { it.id }
+                                            addonDiscoverHasMore = next.isNotEmpty() && merged.size > addonDiscoverItems.size
+                                            addonDiscoverItems = merged
+                                            addonDiscoverLoading = false
+                                        }
+                                    },
+                                    color = Palette.CardSurfaceElevated,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, Palette.FocusCyan),
+                                ) {
+                                    Text(
+                                        text = "تحميل المزيد",
+                                        color = Palette.FocusCyan,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1270,6 +1396,7 @@ private fun InstantSubTabBar(
         "discover" to "اكتشف",
         "library" to "المكتبة",
         "addons" to "الإضافات",
+        "settings" to "الإعدادات",
     )
     Surface(
         color = if (isBottomBar) Palette.CardSurfaceElevated else Palette.CardSurface,

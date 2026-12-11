@@ -178,4 +178,8 @@ data class AddonCatalogRow(
     val addonName: String,
     val type: String,
     val items: List<AddonCatalogItem>,
+    val addonId: String = "",
+    val catalogId: String = "",
+    val genres: List<String> = emptyList(),
+    val supportsSkip: Boolean = false,
 )

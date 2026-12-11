@@ -505,6 +505,9 @@ class StremioAddonClient(
             val rowId: String,
             val catType: String,
             val catTitle: String,
+            val catalogId: String,
+            val genres: List<String>,
+            val supportsSkip: Boolean,
         )
 
         val allRequests = mutableListOf<CatalogReq>()
@@ -534,6 +537,9 @@ class StremioAddonClient(
                             rowId = "${addon.id}_${catType}_${catId}_$opt",
                             catType = catType,
                             catTitle = "$baseCatTitle • $opt",
+                            catalogId = catId,
+                            genres = cat.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }?.options.orEmpty(),
+                            supportsSkip = cat.extra.any { it.name.equals("skip", ignoreCase = true) },
                         )
                     )
                 }
@@ -544,6 +550,9 @@ class StremioAddonClient(
                         rowId = "${addon.id}_${catType}_$catId",
                         catType = catType,
                         catTitle = baseCatTitle,
+                        catalogId = catId,
+                        genres = cat.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }?.options.orEmpty(),
+                        supportsSkip = cat.extra.any { it.name.equals("skip", ignoreCase = true) },
                     )
                 )
             }
@@ -581,6 +590,10 @@ class StremioAddonClient(
                             addonName = addonLabel,
                             type = req.catType,
                             items = items,
+                            addonId = addon.id,
+                            catalogId = req.catalogId,
+                            genres = req.genres,
+                            supportsSkip = req.supportsSkip,
                         )
                     }
                 }

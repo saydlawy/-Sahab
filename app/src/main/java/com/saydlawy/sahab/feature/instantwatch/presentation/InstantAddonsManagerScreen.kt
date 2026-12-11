@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,8 @@ fun InstantAddonsManagerScreen(
 
     var manifestInput by remember { mutableStateOf("") }
     var isInstalling by remember { mutableStateOf(false) }
+    var showDirectory by remember { mutableStateOf(false) }
+    var installingDirUrl by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(AddonCapabilityFilter.ALL) }
     val pingResults = remember { mutableStateMapOf<String, String>() }
@@ -240,6 +243,55 @@ fun InstantAddonsManagerScreen(
                                 }
                             },
                         )
+
+                        AddonActionChip(
+                            label = if (showDirectory) "إخفاء دليل الإضافات" else "دليل الإضافات",
+                            accent = Palette.FocusCyan,
+                            filled = showDirectory,
+                            onClick = { showDirectory = !showDirectory },
+                        )
+
+                        AddonActionChip(
+                            label = "تصدير الإضافات",
+                            accent = Palette.Text,
+                            enabled = settings.addons.isNotEmpty(),
+                            onClick = {
+                                val exported = settings.addons.joinToString("\n") { it.manifestUrl.trim() }
+                                clipboard.setText(AnnotatedString(exported))
+                                statusText = "تم نسخ ${settings.addons.size} رابط إضافة إلى الحافظة."
+                            },
+                        )
+
+                        AddonActionChip(
+                            label = "استيراد من الحافظة",
+                            accent = Palette.Emerald,
+                            enabled = !isInstalling && controller != null,
+                            onClick = {
+                                if (controller == null) return@AddonActionChip
+                                val raw = clipboard.getText()?.text.orEmpty()
+                                val urls = Regex("(https?://\\S+|stremio://\\S+)")
+                                    .findAll(raw)
+                                    .map { it.value.trim().trimEnd(',', '"', '\'', ']', '}') }
+                                    .distinct()
+                                    .toList()
+                                if (urls.isEmpty()) {
+                                    statusText = "لا توجد روابط إضافات صالحة في الحافظة."
+                                    return@AddonActionChip
+                                }
+                                isInstalling = true
+                                statusText = "جارٍ استيراد ${urls.size} إضافة..."
+                                scope.launch {
+                                    var ok = 0
+                                    urls.forEach { u ->
+                                        if (controller.installOrRefreshAddon(u).isSuccess) ok++
+                                    }
+                                    if (ok > 0 && !settings.enabled) controller.preferences.setEnabled(true)
+                                    isInstalling = false
+                                    statusText = "تم استيراد $ok من ${urls.size} إضافة."
+                                    onAddonsChanged()
+                                }
+                            },
+                        )
                     }
 
                     if (!statusText.isNullOrBlank()) {
@@ -266,6 +318,91 @@ fun InstantAddonsManagerScreen(
                         filled = active,
                         onClick = { selectedFilter = filter },
                     )
+                }
+            }
+        }
+
+        if (showDirectory) {
+            item(key = "addon_directory_section") {
+                val installedUrls = remember(settings.addons) {
+                    settings.addons.map { it.manifestUrl.trim().lowercase() }.toSet()
+                }
+                Surface(
+                    color = Palette.CardSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Palette.FocusCyan.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "دليل الإضافات الجاهزة (تثبيت بنقرة واحدة)",
+                            color = Palette.Text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        SAHAB_ADDON_DIRECTORY.forEach { entry ->
+                            val isInstalled = entry.manifestUrl.trim().lowercase() in installedUrls
+                            val isBusy = installingDirUrl == entry.manifestUrl
+                            Surface(
+                                color = Palette.CardSurfaceElevated,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Palette.CardBorderIdle),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = "${entry.name}  •  ${entry.category}",
+                                            color = Palette.Text,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = entry.description,
+                                            color = Palette.TextDim,
+                                            fontSize = 11.sp,
+                                        )
+                                    }
+                                    AddonActionChip(
+                                        label = when {
+                                            isInstalled -> "مثبّتة ✓"
+                                            isBusy -> "جارٍ..."
+                                            else -> "تثبيت"
+                                        },
+                                        accent = if (isInstalled) Palette.Emerald else Palette.FocusCyan,
+                                        filled = !isInstalled,
+                                        enabled = !isInstalled && !isBusy && controller != null,
+                                        onClick = {
+                                            if (controller == null) return@AddonActionChip
+                                            installingDirUrl = entry.manifestUrl
+                                            statusText = null
+                                            scope.launch {
+                                                val res = controller.installOrRefreshAddon(entry.manifestUrl)
+                                                installingDirUrl = null
+                                                res.onSuccess { cfg ->
+                                                    if (!settings.enabled) controller.preferences.setEnabled(true)
+                                                    statusText = "تم تثبيت ${cfg.name} من الدليل."
+                                                    onAddonsChanged()
+                                                }.onFailure { err ->
+                                                    statusText = err.message ?: "تعذّر تثبيت ${entry.name}"
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -618,3 +755,50 @@ private fun AddonActionChip(
         )
     }
 }
+
+
+private data class AddonDirectoryEntry(
+    val name: String,
+    val category: String,
+    val description: String,
+    val manifestUrl: String,
+)
+
+private val SAHAB_ADDON_DIRECTORY = listOf(
+    AddonDirectoryEntry(
+        name = "Cinemeta",
+        category = "كتالوجات + تفاصيل",
+        description = "الكتالوج الرسمي للأفلام والمسلسلات وتفاصيل الحلقات من Stremio.",
+        manifestUrl = "https://v3-cinemeta.strem.io/manifest.json",
+    ),
+    AddonDirectoryEntry(
+        name = "OpenSubtitles v3",
+        category = "ترجمات",
+        description = "ترجمات عربية وعالمية مباشرة داخل المشغّل.",
+        manifestUrl = "https://opensubtitles-v3.strem.io/manifest.json",
+    ),
+    AddonDirectoryEntry(
+        name = "Torrentio",
+        category = "مصادر تشغيل",
+        description = "مصادر تورنت متعددة الجودات للأفلام والمسلسلات (يدعم Debrid و TorrServer).",
+        manifestUrl = "https://torrentio.strem.fun/manifest.json",
+    ),
+    AddonDirectoryEntry(
+        name = "MediaFusion",
+        category = "كتالوجات + مصادر",
+        description = "كتالوجات ومصادر تشغيل متنوعة للأفلام والمسلسلات والرياضة.",
+        manifestUrl = "https://mediafusion.elfhosted.com/manifest.json",
+    ),
+    AddonDirectoryEntry(
+        name = "Streaming Catalogs",
+        category = "كتالوجات",
+        description = "كتالوجات منصات Netflix و Disney+ و HBO و Apple TV+.",
+        manifestUrl = "https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json",
+    ),
+    AddonDirectoryEntry(
+        name = "USA TV",
+        category = "قنوات مباشرة",
+        description = "قنوات تلفزيونية مباشرة متنوعة بجودات ثابتة.",
+        manifestUrl = "https://848b3516657c-usatv.baby-beamup.club/manifest.json",
+    ),
+)

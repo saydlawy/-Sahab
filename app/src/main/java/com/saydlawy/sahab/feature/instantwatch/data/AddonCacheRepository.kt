@@ -48,6 +48,9 @@ class AddonCacheRepository(
                 addonName = cat.addonName,
                 type = cat.catalogType,
                 items = items.map { it.toDomain() },
+                addonId = cat.addonId,
+                catalogId = cat.catalogId,
+                supportsSkip = true,
             )
         }
     }
