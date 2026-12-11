@@ -292,7 +292,7 @@ fun InstantPlayerScreen(
         val addonSubs = if (!resolvedImdbId.isNullOrBlank()) {
             runCatching {
                 sessionManager.torrentBridge.fetchSubtitles(
-                    mediaType = if (session.item.mediaType == InstantMediaType.TV) "series" else "movie",
+                    isSeries = session.item.mediaType == InstantMediaType.TV,
                     imdbId = resolvedImdbId,
                     season = session.seasonNumber,
                     episode = session.episodeNumber,
@@ -1059,7 +1059,7 @@ fun InstantPlayerScreen(
                         val addonSubs = if (!resolvedImdbId.isNullOrBlank() && selectedSource == SubtitleSourceFilter.ALL) {
                             runCatching {
                                 sessionManager.torrentBridge.fetchSubtitles(
-                                    mediaType = if (session.item.mediaType == InstantMediaType.TV) "series" else "movie",
+                                    isSeries = session.item.mediaType == InstantMediaType.TV,
                                     imdbId = resolvedImdbId,
                                     season = session.seasonNumber,
                                     episode = session.episodeNumber,
