@@ -67,6 +67,7 @@ private data class StremioStreamDto(
     val description: String? = null,
     val url: String? = null,
     val externalUrl: String? = null,
+    val ytId: String? = null,
     val infoHash: String? = null,
     val fileIdx: Int? = null,
     val sources: List<String> = emptyList(),
@@ -245,7 +246,7 @@ class StremioAddonClient(
             ?: return emptyList()
 
         return parsed.streams.mapIndexedNotNull { idx, dto ->
-            val hasSource = !dto.url.isNullOrBlank() || !dto.infoHash.isNullOrBlank() || !dto.externalUrl.isNullOrBlank()
+            val hasSource = !dto.url.isNullOrBlank() || !dto.infoHash.isNullOrBlank() || !dto.externalUrl.isNullOrBlank() || !dto.ytId.isNullOrBlank()
             if (!hasSource) return@mapIndexedNotNull null
             val trackers = dto.sources
                 .filter { it.startsWith("tracker:", ignoreCase = true) }
@@ -275,7 +276,8 @@ class StremioAddonClient(
                 trackers = trackers,
             ).copy(
                 addonId = addon.id,
-                externalUrl = dto.externalUrl?.trim()?.takeIf { it.startsWith("http") },
+                externalUrl = dto.externalUrl?.trim()?.takeIf { it.startsWith("http") }
+                    ?: dto.ytId?.trim()?.takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/watch?v=$it" },
                 headers = proxyHeaders,
                 bingeGroup = hints?.bingeGroup?.trim()?.takeIf { it.isNotBlank() },
                 filename = hints?.filename?.trim()?.takeIf { it.isNotBlank() },
