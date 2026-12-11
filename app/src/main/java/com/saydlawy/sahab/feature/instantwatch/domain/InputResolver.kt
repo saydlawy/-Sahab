@@ -46,7 +46,7 @@ class InputResolver(
             return imdbResolver.resolveImdbId(imdbId)
         }
 
-        // 2. TMDB or embed URL containing /movie/{id} or /tv/{id}
+        // 2. TMDB URL containing /movie/{id} or /tv/{id}
         val typedUrlMatch = TYPED_MEDIA_URL_REGEX.find(input)
         if (typedUrlMatch != null) {
             val typeToken = typedUrlMatch.groupValues[1].lowercase()

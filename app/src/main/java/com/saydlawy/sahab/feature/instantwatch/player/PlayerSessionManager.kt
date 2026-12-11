@@ -1,6 +1,7 @@
 package com.saydlawy.sahab.feature.instantwatch.player
 
 import android.content.Context
+import com.saydlawy.sahab.feature.instantwatch.data.AddonCacheRepository
 import com.saydlawy.sahab.feature.instantwatch.data.GoogleDriveRepository
 import com.saydlawy.sahab.feature.instantwatch.data.ImdbResolver
 import com.saydlawy.sahab.feature.instantwatch.data.InstantMediaItem
@@ -69,6 +70,7 @@ class PlayerSessionManager(
     val torrentBridge: TorrentFeatureBridge = TorrentFeatureController(context, okHttpClient)
     val torrentController: TorrentFeatureController?
         get() = torrentBridge as? TorrentFeatureController
+    val addonCacheRepository = AddonCacheRepository(database.addonCatalogDao(), torrentBridge)
 
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _activeSession = MutableStateFlow<ActivePlaybackSession?>(null)

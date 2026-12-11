@@ -1,6 +1,7 @@
 package com.saydlawy.sahab.feature.instantwatch.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "instant_watch_history")
@@ -20,7 +21,13 @@ data class InstantWatchHistoryEntity(
     val updatedAtMs: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "instant_tmdb_items")
+@Entity(
+    tableName = "instant_tmdb_items",
+    indices = [
+        Index(value = ["sectionKey", "sortOrder"]),
+        Index(value = ["tmdbId", "mediaType"]),
+    ],
+)
 data class InstantTmdbItemEntity(
     @PrimaryKey val entryKey: String,
     val sectionKey: String,
@@ -38,7 +45,30 @@ data class InstantTmdbItemEntity(
     val updatedAtMs: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "instant_addon_catalogs")
+@Entity(tableName = "instant_tmdb_details")
+data class InstantTmdbDetailCacheEntity(
+    @PrimaryKey val contentKey: String, // "movie:{id}" or "tv:{id}"
+    val tmdbId: Int,
+    val mediaType: String,
+    val imdbId: String? = null,
+    val title: String,
+    val originalTitle: String = "",
+    val overview: String = "",
+    val posterUrl: String? = null,
+    val backdropUrl: String? = null,
+    val logoUrl: String? = null,
+    val releaseYear: Int? = null,
+    val runtimeMinutes: Int? = null,
+    val rating: Double? = null,
+    val genresCsv: String = "",
+    val castCsv: String = "",
+    val updatedAtMs: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "instant_addon_catalogs",
+    indices = [Index(value = ["addonId"])],
+)
 data class InstantAddonCatalogEntity(
     @PrimaryKey val catalogKey: String,
     val addonId: String,
@@ -52,7 +82,14 @@ data class InstantAddonCatalogEntity(
     val updatedAtMs: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "instant_addon_items")
+@Entity(
+    tableName = "instant_addon_items",
+    indices = [
+        Index(value = ["catalogKey", "filterKey", "sortOrder"]),
+        Index(value = ["addonId"]),
+        Index(value = ["title"]),
+    ],
+)
 data class InstantAddonItemEntity(
     @PrimaryKey val itemKey: String,
     val catalogKey: String,
@@ -67,6 +104,24 @@ data class InstantAddonItemEntity(
     val rating: Double? = null,
     val description: String? = null,
     val sortOrder: Int = 0,
+    val updatedAtMs: Long = System.currentTimeMillis(),
+)
+
+@Entity(
+    tableName = "instant_addon_meta",
+    indices = [Index(value = ["addonId"])],
+)
+data class InstantAddonMetaCacheEntity(
+    @PrimaryKey val metaKey: String, // "{addonId}:{type}:{itemId}"
+    val addonId: String,
+    val itemId: String,
+    val mediaType: String,
+    val name: String,
+    val imdbId: String? = null,
+    val posterUrl: String? = null,
+    val description: String? = null,
+    val releaseYear: String? = null,
+    val episodesJson: String = "[]",
     val updatedAtMs: Long = System.currentTimeMillis(),
 )
 

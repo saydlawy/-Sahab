@@ -41,6 +41,15 @@ interface InstantTmdbDao {
 
     @Query("DELETE FROM instant_tmdb_items WHERE sectionKey = :sectionKey")
     suspend fun clearSection(sectionKey: String)
+
+    @Query("SELECT * FROM instant_tmdb_details WHERE contentKey = :contentKey LIMIT 1")
+    suspend fun getDetail(contentKey: String): InstantTmdbDetailCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDetail(detail: InstantTmdbDetailCacheEntity)
+
+    @Query("DELETE FROM instant_tmdb_details")
+    suspend fun clearDetails()
 }
 
 @Dao
@@ -48,8 +57,14 @@ interface InstantAddonCatalogDao {
     @Query("SELECT * FROM instant_addon_catalogs ORDER BY addonName ASC, catalogName ASC")
     suspend fun getAllCatalogs(): List<InstantAddonCatalogEntity>
 
+    @Query("SELECT * FROM instant_addon_catalogs WHERE addonId = :addonId ORDER BY catalogName ASC")
+    suspend fun getCatalogsByAddon(addonId: String): List<InstantAddonCatalogEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCatalogs(catalogs: List<InstantAddonCatalogEntity>)
+
+    @Query("DELETE FROM instant_addon_catalogs WHERE addonId = :addonId")
+    suspend fun deleteCatalogsForAddon(addonId: String)
 
     @Query("DELETE FROM instant_addon_catalogs")
     suspend fun clearCatalogs()
@@ -57,11 +72,32 @@ interface InstantAddonCatalogDao {
     @Query("SELECT * FROM instant_addon_items WHERE catalogKey = :catalogKey AND filterKey = :filterKey ORDER BY sortOrder ASC")
     suspend fun getItems(catalogKey: String, filterKey: String = "default"): List<InstantAddonItemEntity>
 
+    @Query("SELECT * FROM instant_addon_items WHERE title LIKE '%' || :query || '%' ORDER BY updatedAtMs DESC LIMIT :limit")
+    suspend fun searchItems(query: String, limit: Int = 40): List<InstantAddonItemEntity>
+
+    @Query("SELECT COUNT(*) FROM instant_addon_items WHERE addonId = :addonId")
+    suspend fun countItemsForAddon(addonId: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertItems(items: List<InstantAddonItemEntity>)
 
     @Query("DELETE FROM instant_addon_items WHERE catalogKey = :catalogKey AND filterKey = :filterKey")
     suspend fun clearItems(catalogKey: String, filterKey: String = "default")
+
+    @Query("DELETE FROM instant_addon_items WHERE addonId = :addonId")
+    suspend fun deleteItemsForAddon(addonId: String)
+
+    @Query("DELETE FROM instant_addon_items")
+    suspend fun clearAllItems()
+
+    @Query("SELECT * FROM instant_addon_meta WHERE metaKey = :metaKey LIMIT 1")
+    suspend fun getMeta(metaKey: String): InstantAddonMetaCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMeta(meta: InstantAddonMetaCacheEntity)
+
+    @Query("DELETE FROM instant_addon_meta WHERE addonId = :addonId")
+    suspend fun deleteMetaForAddon(addonId: String)
 }
 
 @Dao
@@ -86,11 +122,13 @@ interface InstantDriveDao {
     entities = [
         InstantWatchHistoryEntity::class,
         InstantTmdbItemEntity::class,
+        InstantTmdbDetailCacheEntity::class,
         InstantAddonCatalogEntity::class,
         InstantAddonItemEntity::class,
+        InstantAddonMetaCacheEntity::class,
         InstantDriveFileEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class InstantWatchDatabase : RoomDatabase() {

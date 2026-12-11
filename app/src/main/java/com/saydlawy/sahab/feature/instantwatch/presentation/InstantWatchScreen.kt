@@ -4,7 +4,10 @@ package com.saydlawy.sahab.feature.instantwatch.presentation
 import com.saydlawy.sahab.ui.theme.Palette
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -101,6 +104,7 @@ fun InstantWatchScreen(
     var addonCatalogRows by remember { mutableStateOf<List<AddonCatalogRow>>(emptyList()) }
     var isFeedLoading by remember { mutableStateOf(false) }
     var isDiscoverMode by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf("home") } // home | discover | library | addons
     var selectedType by remember { mutableStateOf(StremioTypeFilter.ALL) }
     var selectedCatalogId by remember { mutableStateOf("latest") }
     var selectedGenre by remember { mutableStateOf(StremioGenreOption(null, "الافتراضي")) }
@@ -166,7 +170,14 @@ fun InstantWatchScreen(
 
     LaunchedEffect(isSignedIn, settings.enabled, torrentSettings.enabled, torrentSettings.addons) {
         if (isSignedIn && settings.enabled && torrentSettings.enabled && torrentSettings.hasConfiguredAddons) {
-            addonCatalogRows = sessionManager.torrentBridge.fetchCatalogRows()
+            val cached = sessionManager.addonCacheRepository.loadCachedCatalogRows()
+            if (cached.isNotEmpty()) {
+                addonCatalogRows = cached
+            }
+            val fresh = sessionManager.addonCacheRepository.refreshCatalogRows(forceRefresh = false)
+            if (fresh.isNotEmpty() || cached.isEmpty()) {
+                addonCatalogRows = fresh
+            }
         } else {
             addonCatalogRows = emptyList()
         }
@@ -718,6 +729,16 @@ fun InstantWatchScreen(
     val cardWidth = if (isTv) 156.dp else if (isLandscape) 128.dp else 134.dp
     val cardImageHeight = if (isTv) 216.dp else if (isLandscape) 168.dp else 186.dp
 
+    val useTopTabBar = isTv || isLandscape
+    val handleSelectTab: (String) -> Unit = { tab ->
+        activeTab = tab
+        when (tab) {
+            "home" -> isDiscoverMode = false
+            "discover" -> isDiscoverMode = true
+            else -> Unit
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -727,6 +748,79 @@ fun InstantWatchScreen(
             current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
             onBack = onBack,
         )
+        if (useTopTabBar) {
+            Spacer(modifier = Modifier.height(6.dp))
+            InstantSubTabBar(
+                activeTab = activeTab,
+                onSelectTab = handleSelectTab,
+                isTv = isTv,
+                horizontalPad = horizontalPad,
+                isBottomBar = false,
+            )
+        }
+        when (activeTab) {
+            "addons" -> {
+                InstantAddonsManagerScreen(
+                    sessionManager = sessionManager,
+                    horizontalPad = horizontalPad,
+                    onAddonsChanged = {
+                        scope.launch {
+                            if (torrentSettings.enabled && torrentSettings.hasConfiguredAddons) {
+                                addonCatalogRows = sessionManager.addonCacheRepository.refreshCatalogRows(forceRefresh = true)
+                            } else {
+                                addonCatalogRows = emptyList()
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+            "library" -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    contentPadding = PaddingValues(vertical = 14.dp, horizontal = horizontalPad),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item {
+                        Text(
+                            text = "مكتبتي وآخر المشاهدات",
+                            color = Palette.Text,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (recentHistory.isEmpty()) {
+                        item {
+                            Text(
+                                text = "لا توجد عناصر محفوظة في سجل المشاهدة بعد.",
+                                color = Palette.TextDim,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    } else {
+                        items(recentHistory, key = { "lib_${it.contentKey}" }) { entry ->
+                            RecentWatchCard(
+                                entry = entry,
+                                onClick = {
+                                    val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
+                                    handleMediaSelected(
+                                        InstantMediaItem(
+                                            tmdbId = entry.tmdbId,
+                                            mediaType = type,
+                                            title = entry.title,
+                                            originalTitle = entry.originalTitle ?: entry.title,
+                                            releaseYear = entry.releaseYear,
+                                            posterUrl = entry.posterUrl,
+                                            imdbId = entry.imdbId,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            else -> {
         LazyColumn(
             state = homeListState,
             modifier = Modifier.fillMaxSize().weight(1f),
@@ -1036,6 +1130,16 @@ fun InstantWatchScreen(
                 }
             }
         }
+        }
+        if (!useTopTabBar) {
+            InstantSubTabBar(
+                activeTab = activeTab,
+                onSelectTab = handleSelectTab,
+                isTv = false,
+                horizontalPad = horizontalPad,
+                isBottomBar = true,
+            )
+        }
     }
 
     watchlistDialogItem?.let { targetItem ->
@@ -1145,6 +1249,63 @@ private fun GateMessageView(
                 if (secondaryLabel != null && onSecondary != null) {
                     TextButton(onClick = onSecondary) {
                         Text(secondaryLabel, color = Palette.TextDim)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstantSubTabBar(
+    activeTab: String,
+    onSelectTab: (String) -> Unit,
+    isTv: Boolean,
+    horizontalPad: Dp,
+    isBottomBar: Boolean = false,
+) {
+    val tabs = listOf(
+        "home" to "الرئيسية",
+        "discover" to "اكتشف",
+        "library" to "المكتبة",
+        "addons" to "الإضافات",
+    )
+    Surface(
+        color = if (isBottomBar) Palette.CardSurfaceElevated else Palette.CardSurface,
+        shape = if (isBottomBar) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Palette.CardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (!isBottomBar) Modifier.padding(horizontal = horizontalPad) else Modifier),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (isTv) 12.dp else 8.dp, vertical = if (isTv) 8.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isTv) 10.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (key, label) ->
+                val selected = activeTab == key
+                Surface(
+                    onClick = { onSelectTab(key) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) Palette.FocusCyan.copy(alpha = 0.22f) else Color.Transparent,
+                    border = if (selected) BorderStroke(1.dp, Palette.FocusCyan) else null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = if (isTv) 9.dp else 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) Palette.FocusCyan else Palette.TextDim,
+                            fontSize = if (isTv) 14.sp else 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

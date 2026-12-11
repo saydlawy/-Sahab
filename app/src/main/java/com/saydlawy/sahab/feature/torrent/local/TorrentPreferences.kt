@@ -122,6 +122,22 @@ class TorrentPreferences(context: Context) {
         )
     }
 
+    fun toggleAddonCatalogHome(addonId: String, type: String, catalogId: String, showOnHome: Boolean) = update { cur ->
+        cur.copy(
+            addons = cur.addons.map { addon ->
+                if (addon.id != addonId) return@map addon
+                val updatedCats = addon.catalogs.map { cat ->
+                    if (cat.type.equals(type, ignoreCase = true) && cat.id == catalogId) {
+                        cat.copy(showOnHome = showOnHome)
+                    } else {
+                        cat
+                    }
+                }
+                addon.copy(catalogs = updatedCats)
+            }
+        )
+    }
+
     fun moveAddon(id: String, delta: Int) = update { cur ->
         val idx = cur.addons.indexOfFirst { it.id == id }
         if (idx < 0) return@update cur

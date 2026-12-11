@@ -5,6 +5,9 @@ import com.saydlawy.sahab.feature.torrent.api.AddonMetaEpisode
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogConfig
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
+import com.saydlawy.sahab.feature.torrent.domain.AddonDirectoryEntry
+import com.saydlawy.sahab.feature.torrent.domain.AddonSubtitleCandidate
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,8 +41,23 @@ private data class StremioProxyHeadersDto(
 )
 
 @Serializable
+private data class StremioStreamSubtitleDto(
+    val id: String? = null,
+    val url: String? = null,
+    val lang: String? = null,
+)
+
+@Serializable
+private data class StremioSubtitleResponse(
+    val subtitles: List<StremioStreamSubtitleDto> = emptyList(),
+)
+
+@Serializable
 private data class StremioStreamBehaviorHintsDto(
     val proxyHeaders: StremioProxyHeadersDto? = null,
+    val bingeGroup: String? = null,
+    val filename: String? = null,
+    val videoSize: Long? = null,
 )
 
 @Serializable
@@ -48,9 +66,11 @@ private data class StremioStreamDto(
     val title: String? = null,
     val description: String? = null,
     val url: String? = null,
+    val externalUrl: String? = null,
     val infoHash: String? = null,
     val fileIdx: Int? = null,
     val sources: List<String> = emptyList(),
+    val subtitles: List<StremioStreamSubtitleDto> = emptyList(),
     val behaviorHints: StremioStreamBehaviorHintsDto? = null,
 )
 
@@ -125,8 +145,20 @@ private data class StremioManifestDto(
     val logo: String? = null,
     val resources: List<JsonElement> = emptyList(),
     val types: List<String> = emptyList(),
+    val idPrefixes: List<String> = emptyList(),
     val catalogs: List<StremioCatalogDefDto> = emptyList(),
     val behaviorHints: StremioManifestBehaviorHintsDto? = null,
+)
+
+@Serializable
+private data class StremioAddonCatalogEntryDto(
+    val transportUrl: String? = null,
+    val manifest: StremioManifestDto? = null,
+)
+
+@Serializable
+private data class StremioAddonCatalogResponse(
+    val addons: List<StremioAddonCatalogEntryDto> = emptyList(),
 )
 
 class StremioAddonClient(
@@ -163,29 +195,29 @@ class StremioAddonClient(
             return@coroutineScope emptyList()
         }
 
-        val activeAddons = addons.filter { it.enabled && it.baseUrl.startsWith("http") }
+        val activeAddons = addons.filter { it.enabled && it.hasStreams && it.baseUrl.startsWith("http") }
         if (activeAddons.isEmpty()) return@coroutineScope emptyList()
 
         val typeStr = if (isSeries) "series" else "movie"
         val epSuffix = if (isSeries && season != null && episode != null) ":$season:$episode" else ""
 
         val eligibleAddons = activeAddons.filter { addon ->
-            val cached = manifestCache[addon.baseUrl]
-            if (cached == null || cached.types.isEmpty()) true
-            else cached.types.any { it.equals(typeStr, ignoreCase = true) || it.equals("anime", ignoreCase = true) }
+            val types = addon.types.ifEmpty { manifestCache[addon.baseUrl]?.types.orEmpty() }
+            if (types.isEmpty()) true
+            else types.any { it.equals(typeStr, ignoreCase = true) || it.equals("anime", ignoreCase = true) }
         }
 
         val all = eligibleAddons.map { addon ->
             async(Dispatchers.IO) {
                 withTimeoutOrNull(5_500L) {
                     val results = mutableListOf<TorrentStreamCandidate>()
-                    if (cleanImdb.isNotBlank()) {
+                    if (cleanImdb.isNotBlank() && addon.supportsId(cleanImdb)) {
                         results.addAll(fetchFromAddon(addon, "${addon.baseUrl}/stream/$typeStr/$cleanImdb$epSuffix.json"))
                     }
-                    if (results.isEmpty() && tmdbId != null && tmdbId > 0) {
+                    if (results.isEmpty() && tmdbId != null && tmdbId > 0 && addon.supportsId("tmdb:$tmdbId")) {
                         results.addAll(fetchFromAddon(addon, "${addon.baseUrl}/stream/$typeStr/tmdb:$tmdbId$epSuffix.json"))
                     }
-                    if (results.isEmpty() && cleanTitle.isNotBlank()) {
+                    if (results.isEmpty() && cleanTitle.isNotBlank() && addon.hasCatalogs) {
                         results.addAll(fetchViaCatalogSearch(addon, cleanTitle, typeStr, epSuffix))
                     }
                     results
@@ -197,6 +229,7 @@ class StremioAddonClient(
         for (item in all) {
             val key = item.directUrl?.lowercase()
                 ?: item.infoHash?.let { "$it:${item.fileIdx ?: -1}" }
+                ?: item.externalUrl?.lowercase()
                 ?: item.id
             val existing = deduped[key]
             if (existing == null || (!existing.isInstantCached && item.isInstantCached)) {
@@ -212,14 +245,25 @@ class StremioAddonClient(
             ?: return emptyList()
 
         return parsed.streams.mapIndexedNotNull { idx, dto ->
-            val hasSource = !dto.url.isNullOrBlank() || !dto.infoHash.isNullOrBlank()
+            val hasSource = !dto.url.isNullOrBlank() || !dto.infoHash.isNullOrBlank() || !dto.externalUrl.isNullOrBlank()
             if (!hasSource) return@mapIndexedNotNull null
             val trackers = dto.sources
                 .filter { it.startsWith("tracker:", ignoreCase = true) }
                 .map { it.substringAfter(":").trim() }
                 .filter { it.isNotBlank() }
 
-            val proxyHeaders = dto.behaviorHints?.proxyHeaders?.request.orEmpty()
+            val hints = dto.behaviorHints
+            val proxyHeaders = hints?.proxyHeaders?.request.orEmpty()
+            val embeddedSubs = dto.subtitles.mapIndexedNotNull { sIdx, sub ->
+                val subUrl = sub.url?.trim().orEmpty()
+                if (!subUrl.startsWith("http")) return@mapIndexedNotNull null
+                AddonSubtitleCandidate(
+                    id = sub.id?.takeIf { it.isNotBlank() } ?: "${addon.id}:sub:$idx:$sIdx",
+                    url = subUrl,
+                    lang = sub.lang?.trim().orEmpty().ifBlank { "und" },
+                    addonName = addon.name,
+                )
+            }
             StreamMetadataParser.parse(
                 id = "${addon.id}:$idx",
                 addonName = addon.name,
@@ -229,7 +273,15 @@ class StremioAddonClient(
                 infoHash = dto.infoHash,
                 fileIdx = dto.fileIdx,
                 trackers = trackers,
-            ).copy(headers = proxyHeaders)
+            ).copy(
+                addonId = addon.id,
+                externalUrl = dto.externalUrl?.trim()?.takeIf { it.startsWith("http") },
+                headers = proxyHeaders,
+                bingeGroup = hints?.bingeGroup?.trim()?.takeIf { it.isNotBlank() },
+                filename = hints?.filename?.trim()?.takeIf { it.isNotBlank() },
+                videoSize = hints?.videoSize,
+                embeddedSubtitles = embeddedSubs,
+            )
         }
     }
 
@@ -538,6 +590,132 @@ class StremioAddonClient(
         rows
     }
 
+    suspend fun fetchSubtitles(
+        addons: List<TorrentAddonConfig>,
+        imdbId: String,
+        isSeries: Boolean,
+        season: Int? = null,
+        episode: Int? = null,
+        videoSize: Long? = null,
+        filename: String? = null,
+    ): List<AddonSubtitleCandidate> = coroutineScope {
+        val cleanImdb = imdbId.trim()
+        if (cleanImdb.isBlank()) return@coroutineScope emptyList()
+        val activeSubAddons = addons.filter { it.enabled && it.hasSubtitles && it.baseUrl.startsWith("http") }
+        if (activeSubAddons.isEmpty()) return@coroutineScope emptyList()
+
+        val typeStr = if (isSeries) "series" else "movie"
+        val epSuffix = if (isSeries && season != null && episode != null) ":$season:$episode" else ""
+        val extraParts = buildList {
+            if (videoSize != null && videoSize > 0L) add("videoSize=$videoSize")
+            if (!filename.isNullOrBlank()) {
+                val enc = runCatching { URLEncoder.encode(filename, "UTF-8").replace("+", "%20") }.getOrDefault(filename)
+                add("filename=$enc")
+            }
+        }
+        val extraSegment = if (extraParts.isNotEmpty()) "/${extraParts.joinToString("&")}" else ""
+
+        activeSubAddons.map { addon ->
+            async(Dispatchers.IO) {
+                withTimeoutOrNull(4_500L) {
+                    val url = "${addon.baseUrl}/subtitles/$typeStr/$cleanImdb$epSuffix$extraSegment.json"
+                    val body = executeGet(url) ?: return@withTimeoutOrNull emptyList()
+                    val parsed = runCatching { json.decodeFromString<StremioSubtitleResponse>(body) }.getOrNull()
+                        ?: return@withTimeoutOrNull emptyList()
+                    parsed.subtitles.mapIndexedNotNull { idx, sub ->
+                        val subUrl = sub.url?.trim().orEmpty()
+                        if (!subUrl.startsWith("http")) return@mapIndexedNotNull null
+                        AddonSubtitleCandidate(
+                            id = sub.id?.takeIf { it.isNotBlank() } ?: "${addon.id}:sub:$idx",
+                            url = subUrl,
+                            lang = sub.lang?.trim().orEmpty().ifBlank { "und" },
+                            addonName = addon.name,
+                        )
+                    }
+                }.orEmpty()
+            }
+        }.awaitAll().flatten().distinctBy { it.url }
+    }
+
+    suspend fun fetchCatalogPage(
+        addon: TorrentAddonConfig,
+        catalogType: String,
+        catalogId: String,
+        genre: String? = null,
+        skip: Int = 0,
+    ): List<AddonCatalogItem> = withContext(Dispatchers.IO) {
+        val extras = buildList {
+            if (!genre.isNullOrBlank()) {
+                val enc = runCatching { URLEncoder.encode(genre, "UTF-8").replace("+", "%20") }.getOrDefault(genre)
+                add("genre=$enc")
+            }
+            if (skip > 0) add("skip=$skip")
+        }
+        val extraPath = if (extras.isNotEmpty()) "/${extras.joinToString("&")}" else ""
+        val url = "${addon.baseUrl}/catalog/$catalogType/$catalogId$extraPath.json"
+        val body = executeGet(url) ?: return@withContext emptyList()
+        val parsed = runCatching { json.decodeFromString<StremioCatalogResponse>(body) }.getOrNull()
+            ?: return@withContext emptyList()
+        parsed.metas.mapNotNull { m ->
+            val mid = m.id?.trim().orEmpty()
+            val mname = m.name?.trim().orEmpty()
+            if (mid.isBlank() || mname.isBlank()) return@mapNotNull null
+            AddonCatalogItem(
+                id = mid,
+                type = m.type?.trim()?.lowercase().orEmpty().ifBlank { catalogType },
+                title = mname,
+                posterUrl = m.poster?.trim()?.takeIf { it.startsWith("http") },
+                releaseYear = m.releaseInfo?.trim()?.take(4)?.takeIf { it.all(Char::isDigit) },
+                rating = m.imdbRating?.toDoubleOrNull(),
+                addonName = addon.name,
+                addonId = addon.id,
+            )
+        }
+    }
+
+    suspend fun fetchAddonCatalog(
+        addon: TorrentAddonConfig,
+        catalogType: String = "all",
+        catalogId: String = "community",
+    ): List<AddonDirectoryEntry> = withContext(Dispatchers.IO) {
+        val url = "${addon.baseUrl}/addon_catalog/$catalogType/$catalogId.json"
+        val body = executeGet(url) ?: return@withContext emptyList()
+        val parsed = runCatching { json.decodeFromString<StremioAddonCatalogResponse>(body) }.getOrNull()
+            ?: return@withContext emptyList()
+        parsed.addons.mapNotNull { entry ->
+            val transport = entry.transportUrl?.trim().orEmpty()
+            val m = entry.manifest ?: return@mapNotNull null
+            if (!transport.startsWith("http")) return@mapNotNull null
+            val res = m.resources.mapNotNull { el ->
+                when (el) {
+                    is JsonPrimitive -> el.contentOrNull?.trim()
+                    is JsonObject -> el["name"]?.jsonPrimitive?.contentOrNull?.trim()
+                    else -> null
+                }
+            }.filter { it.isNotBlank() }.distinct()
+            AddonDirectoryEntry(
+                manifestUrl = TorrentAddonConfig.normalizeManifestUrl(transport),
+                name = m.name?.trim().orEmpty().ifBlank { transport },
+                description = m.description?.trim().orEmpty(),
+                logo = m.logo?.trim().orEmpty(),
+                version = m.version?.trim().orEmpty(),
+                resources = res,
+                types = m.types.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct(),
+            )
+        }
+    }
+
+    suspend fun pingAddon(manifestUrl: String): Result<Long> = withContext(Dispatchers.IO) {
+        runCatching {
+            val normalizedUrl = TorrentAddonConfig.normalizeManifestUrl(manifestUrl)
+            require(normalizedUrl.startsWith("http")) { "رابط غير صالح" }
+            val start = System.currentTimeMillis()
+            val body = executeGet(normalizedUrl) ?: error("لا يوجد استجابة")
+            json.decodeFromString<StremioManifestDto>(body)
+            System.currentTimeMillis() - start
+        }
+    }
+
     suspend fun fetchManifestConfig(
         manifestUrl: String,
         existingId: String = "",
@@ -551,13 +729,24 @@ class StremioAddonClient(
             val baseUrl = normalizedUrl.removeSuffix("/manifest.json").trimEnd('/')
             manifestCache[baseUrl] = manifest
 
+            val resourcePrefixes = mutableListOf<String>()
             val parsedResources = manifest.resources.mapNotNull { el ->
                 when (el) {
                     is JsonPrimitive -> el.contentOrNull?.trim()
-                    is JsonObject -> el["name"]?.jsonPrimitive?.contentOrNull?.trim()
+                    is JsonObject -> {
+                        (el["idPrefixes"] as? JsonArray)?.forEach { pEl ->
+                            pEl.jsonPrimitive.contentOrNull?.trim()?.takeIf { it.isNotBlank() }?.let(resourcePrefixes::add)
+                        }
+                        el["name"]?.jsonPrimitive?.contentOrNull?.trim()
+                    }
                     else -> null
                 }
             }.filter { it.isNotBlank() }.distinct()
+
+            val allPrefixes = (manifest.idPrefixes + resourcePrefixes)
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
 
             val parsedCatalogs = manifest.catalogs.mapNotNull { cat ->
                 val cid = cat.id?.trim().orEmpty()
@@ -567,11 +756,18 @@ class StremioAddonClient(
                 val searchOnly = requiredExtras.isNotEmpty() &&
                     requiredExtras.all { it.name.equals("search", ignoreCase = true) }
                 if (searchOnly) return@mapNotNull null
+                val genreExtra = cat.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }
+                val supportsSkip = cat.extra.any { it.name.equals("skip", ignoreCase = true) }
+                val supportsSearch = cat.extra.any { it.name.equals("search", ignoreCase = true) }
                 AddonCatalogConfig(
                     id = cid,
                     type = ctype,
                     name = cat.name?.trim().orEmpty().ifBlank { cid },
                     enabled = true,
+                    showOnHome = true,
+                    genres = genreExtra?.options?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty(),
+                    supportsSkip = supportsSkip,
+                    supportsSearch = supportsSearch,
                 )
             }
 
@@ -592,6 +788,7 @@ class StremioAddonClient(
                     manifest.behaviorHints?.configurationRequired == true,
                 resources = parsedResources,
                 types = manifest.types.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct(),
+                idPrefixes = allPrefixes,
                 catalogs = parsedCatalogs,
             )
         }

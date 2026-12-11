@@ -5,6 +5,8 @@ import com.saydlawy.sahab.feature.torrent.api.AddonMetaDetail
 import com.saydlawy.sahab.feature.torrent.api.TorrentFeatureBridge
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
+import com.saydlawy.sahab.feature.torrent.domain.AddonDirectoryEntry
+import com.saydlawy.sahab.feature.torrent.domain.AddonSubtitleCandidate
 import com.saydlawy.sahab.feature.torrent.domain.TorrentAddonConfig
 import com.saydlawy.sahab.feature.torrent.domain.TorrentEngineMode
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
@@ -51,7 +53,7 @@ class TorrentFeatureController(
             return emptyList()
         }
         val sig = cur.addons.filter { it.enabled }.joinToString("|") { addon ->
-            val disabledCats = addon.catalogs.filterNot { it.enabled }.joinToString(",") { it.key }
+            val disabledCats = addon.catalogs.filterNot { it.enabled && it.showOnHome }.joinToString(",") { it.key }
             "${addon.id}:${addon.manifestUrl}:$disabledCats"
         }
         val now = System.currentTimeMillis()
@@ -84,6 +86,53 @@ class TorrentFeatureController(
         if (!cur.enabled || !cur.hasConfiguredAddons) return null
         return addonClient.fetchAddonMeta(cur.addons, addonId, type, itemId)
     }
+
+    override suspend fun fetchSubtitles(
+        imdbId: String,
+        isSeries: Boolean,
+        season: Int?,
+        episode: Int?,
+        videoSize: Long?,
+        filename: String?,
+    ): List<AddonSubtitleCandidate> {
+        val cur = preferences.current
+        if (!cur.enabled || !cur.hasConfiguredAddons) return emptyList()
+        return addonClient.fetchSubtitles(
+            addons = cur.addons,
+            imdbId = imdbId,
+            isSeries = isSeries,
+            season = season,
+            episode = episode,
+            videoSize = videoSize,
+            filename = filename,
+        )
+    }
+
+    override suspend fun fetchCatalogPage(
+        addonId: String,
+        catalogType: String,
+        catalogId: String,
+        genre: String?,
+        skip: Int,
+    ): List<AddonCatalogItem> {
+        val cur = preferences.current
+        if (!cur.enabled) return emptyList()
+        val addon = cur.addons.firstOrNull { it.id == addonId && it.enabled } ?: return emptyList()
+        return addonClient.fetchCatalogPage(addon, catalogType, catalogId, genre, skip)
+    }
+
+    override suspend fun fetchAddonCatalog(
+        addonId: String,
+        catalogType: String,
+        catalogId: String,
+    ): List<AddonDirectoryEntry> {
+        val cur = preferences.current
+        val addon = cur.addons.firstOrNull { it.id == addonId } ?: return emptyList()
+        return addonClient.fetchAddonCatalog(addon, catalogType, catalogId)
+    }
+
+    override suspend fun pingAddon(manifestUrl: String): Result<Long> =
+        addonClient.pingAddon(manifestUrl)
 
     override suspend fun fetchStreams(
         imdbId: String,

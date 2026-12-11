@@ -17,6 +17,10 @@ data class AddonCatalogConfig(
     val type: String,
     val name: String = "",
     val enabled: Boolean = true,
+    val showOnHome: Boolean = true,
+    val genres: List<String> = emptyList(),
+    val supportsSkip: Boolean = false,
+    val supportsSearch: Boolean = false,
 ) {
     val key: String get() = "$type:$id"
 }
@@ -34,6 +38,7 @@ data class TorrentAddonConfig(
     val configurable: Boolean = false,
     val resources: List<String> = emptyList(),
     val types: List<String> = emptyList(),
+    val idPrefixes: List<String> = emptyList(),
     val catalogs: List<AddonCatalogConfig> = emptyList(),
 ) {
     val baseUrl: String
@@ -53,6 +58,14 @@ data class TorrentAddonConfig(
 
     val hasMeta: Boolean
         get() = resources.any { it.equals("meta", ignoreCase = true) }
+
+    val hasAddonCatalog: Boolean
+        get() = resources.any { it.equals("addon_catalog", ignoreCase = true) }
+
+    fun supportsId(id: String): Boolean {
+        if (idPrefixes.isEmpty()) return true
+        return idPrefixes.any { prefix -> id.startsWith(prefix, ignoreCase = true) }
+    }
 
     fun isCatalogEnabled(type: String, catalogId: String): Boolean {
         val found = catalogs.firstOrNull {
@@ -90,11 +103,30 @@ data class TorrentSettings(
         get() = addons.any { it.enabled && it.baseUrl.startsWith("http") }
 }
 
+data class AddonSubtitleCandidate(
+    val id: String,
+    val url: String,
+    val lang: String,
+    val addonName: String = "",
+)
+
+data class AddonDirectoryEntry(
+    val manifestUrl: String,
+    val name: String,
+    val description: String = "",
+    val logo: String = "",
+    val version: String = "",
+    val resources: List<String> = emptyList(),
+    val types: List<String> = emptyList(),
+)
+
 data class TorrentStreamCandidate(
     val id: String,
     val addonName: String,
     val rawTitle: String,
+    val addonId: String = "",
     val directUrl: String? = null,
+    val externalUrl: String? = null,
     val infoHash: String? = null,
     val fileIdx: Int? = null,
     val trackers: List<String> = emptyList(),
@@ -107,9 +139,16 @@ data class TorrentStreamCandidate(
     val seeders: Int? = null,
     val isInstantCached: Boolean = false,
     val headers: Map<String, String> = emptyMap(),
+    val bingeGroup: String? = null,
+    val filename: String? = null,
+    val videoSize: Long? = null,
+    val embeddedSubtitles: List<AddonSubtitleCandidate> = emptyList(),
 ) {
     val isDirectHttp: Boolean
         get() = !directUrl.isNullOrBlank() && directUrl.startsWith("http")
+
+    val isExternalOnly: Boolean
+        get() = !isDirectHttp && infoHash.isNullOrBlank() && !externalUrl.isNullOrBlank()
 }
 
 sealed class TorrentResolutionResult {

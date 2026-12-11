@@ -2,6 +2,8 @@ package com.saydlawy.sahab.feature.torrent.api
 
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogRow
 import com.saydlawy.sahab.feature.torrent.domain.AddonCatalogItem
+import com.saydlawy.sahab.feature.torrent.domain.AddonDirectoryEntry
+import com.saydlawy.sahab.feature.torrent.domain.AddonSubtitleCandidate
 import com.saydlawy.sahab.feature.torrent.domain.TorrentResolutionResult
 import com.saydlawy.sahab.feature.torrent.domain.TorrentSettings
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
@@ -54,6 +56,31 @@ interface TorrentFeatureBridge {
 
     suspend fun fetchAddonMeta(addonId: String, type: String, itemId: String): AddonMetaDetail?
 
+    suspend fun fetchSubtitles(
+        imdbId: String,
+        isSeries: Boolean,
+        season: Int? = null,
+        episode: Int? = null,
+        videoSize: Long? = null,
+        filename: String? = null,
+    ): List<AddonSubtitleCandidate>
+
+    suspend fun fetchCatalogPage(
+        addonId: String,
+        catalogType: String,
+        catalogId: String,
+        genre: String? = null,
+        skip: Int = 0,
+    ): List<AddonCatalogItem>
+
+    suspend fun fetchAddonCatalog(
+        addonId: String,
+        catalogType: String = "all",
+        catalogId: String = "community",
+    ): List<AddonDirectoryEntry>
+
+    suspend fun pingAddon(manifestUrl: String): Result<Long>
+
     suspend fun testTorrServerConnection(): Result<String>
 }
 
@@ -83,6 +110,32 @@ object NoOpTorrentFeatureBridge : TorrentFeatureBridge {
     override suspend fun fetchDirectAddonStreams(addonId: String, type: String, itemId: String): List<TorrentStreamCandidate> = emptyList()
 
     override suspend fun fetchAddonMeta(addonId: String, type: String, itemId: String): AddonMetaDetail? = null
+
+    override suspend fun fetchSubtitles(
+        imdbId: String,
+        isSeries: Boolean,
+        season: Int?,
+        episode: Int?,
+        videoSize: Long?,
+        filename: String?,
+    ): List<AddonSubtitleCandidate> = emptyList()
+
+    override suspend fun fetchCatalogPage(
+        addonId: String,
+        catalogType: String,
+        catalogId: String,
+        genre: String?,
+        skip: Int,
+    ): List<AddonCatalogItem> = emptyList()
+
+    override suspend fun fetchAddonCatalog(
+        addonId: String,
+        catalogType: String,
+        catalogId: String,
+    ): List<AddonDirectoryEntry> = emptyList()
+
+    override suspend fun pingAddon(manifestUrl: String): Result<Long> =
+        Result.failure(IllegalStateException("غير متاح في هذه النسخة"))
 
     override suspend fun testTorrServerConnection(): Result<String> =
         Result.failure(IllegalStateException("غير متاح في هذه النسخة"))
