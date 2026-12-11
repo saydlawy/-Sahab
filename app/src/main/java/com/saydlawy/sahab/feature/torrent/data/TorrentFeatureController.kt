@@ -26,6 +26,7 @@ class TorrentFeatureController(
     private val torrServerEngine = TorrServerEngine(okHttpClient)
     private val torrServerDiscovery = TorrServerDiscovery(okHttpClient)
     private val debridEngine = DebridEngine(okHttpClient)
+    private val youTubeExtractor = YouTubeStreamExtractor(okHttpClient)
 
     @Volatile private var cachedCatalogRows: List<AddonCatalogRow> = emptyList()
     @Volatile private var cachedCatalogSignature: String = ""
@@ -156,6 +157,19 @@ class TorrentFeatureController(
     }
 
     override suspend fun resolveForPlayback(candidate: TorrentStreamCandidate): TorrentResolutionResult {
+        val ytCandidateUrl = listOfNotNull(candidate.directUrl, candidate.externalUrl)
+            .firstOrNull { YouTubeStreamExtractor.isYouTubeUrl(it) }
+        if (ytCandidateUrl != null) {
+            val extracted = youTubeExtractor.extract(ytCandidateUrl)
+            return if (extracted != null) {
+                TorrentResolutionResult.Ready(
+                    streamUrl = extracted.streamUrl,
+                    headers = candidate.headers + extracted.headers,
+                )
+            } else {
+                TorrentResolutionResult.Error("تعذّر استخراج بث يوتيوب المباشر عبر InnerTube API")
+            }
+        }
         if (candidate.isDirectHttp) {
             return TorrentResolutionResult.Ready(
                 streamUrl = candidate.directUrl!!,

@@ -663,8 +663,12 @@ fun InstantWatchScreen(
                 resolvingTorrentId = resolvingTorrentId,
                 torrentError = torrentError,
                 onSelectTorrentStream = { candidate ->
-                    if (candidate.isExternalOnly) {
-                        val extUrl = candidate.externalUrl
+                    val extUrl = candidate.externalUrl
+                    val isYouTubeExt = !extUrl.isNullOrBlank() && (
+                        extUrl.contains("youtube.com/", ignoreCase = true) ||
+                            extUrl.contains("youtu.be/", ignoreCase = true)
+                    )
+                    if (candidate.isExternalOnly && !isYouTubeExt) {
                         if (!extUrl.isNullOrBlank()) {
                             runCatching { uriHandler.openUri(extUrl) }
                                 .onFailure { torrentError = "تعذّر فتح الرابط الخارجي" }
