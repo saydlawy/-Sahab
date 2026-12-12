@@ -170,7 +170,7 @@ internal fun CinemaBrowseLayout(
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     when {
-                        state.busy && items.isEmpty() && state.categoryGroups.isEmpty() -> SkeletonGrid()
+                        state.busy && items.isEmpty() && state.categoryGroups.isEmpty() -> SkeletonGrid(columnWidth = gridMinCell)
                         !isHomeView -> {
                             if (items.isEmpty()) {
                                 MessageBox(

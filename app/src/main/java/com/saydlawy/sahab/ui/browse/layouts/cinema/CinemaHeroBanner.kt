@@ -47,7 +47,7 @@ internal fun CinemaHeroBanner(
     val genre = activeDetails?.genre?.ifBlank { poster.genre } ?: poster.genre
     val runtime = activeDetails?.runtime.orEmpty()
     val plot = activeDetails?.plot.orEmpty()
-    val quality = qualityOf(poster.name)
+    val quality = qualityOf(poster.name).orEmpty()
 
     Box(
         modifier = modifier
@@ -61,7 +61,6 @@ internal fun CinemaHeroBanner(
         RemoteImage(
             url = poster.image,
             fallbackUrl = poster.fallbackImage,
-            contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
@@ -155,7 +154,6 @@ internal fun CinemaHeroBanner(
                 RemoteImage(
                     url = poster.image,
                     fallbackUrl = poster.fallbackImage,
-                    contentDescription = poster.name,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
