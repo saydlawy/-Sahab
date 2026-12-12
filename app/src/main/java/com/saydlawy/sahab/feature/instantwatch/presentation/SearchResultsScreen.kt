@@ -89,7 +89,7 @@ fun SearchResultsScreen(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "نتائج البحث (${results.size})",
+                    text = "نتائج البحث (${results.size + addonResults.size})",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
@@ -153,73 +153,19 @@ fun SearchResultsScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        if (addonResults.isNotEmpty()) {
-            Text(
-                text = "نتائج من الإضافات (${addonResults.size})",
-                color = Palette.Gold,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                items(addonResults, key = { "${it.addonId}_${it.type}_${it.id}" }) { item ->
-                    var aFocused by remember { mutableStateOf(false) }
-                    Column(
-                        modifier = Modifier
-                            .width(104.dp)
-                            .scale(if (aFocused) 1.05f else 1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Palette.CardSurfaceElevated)
-                            .border(
-                                width = if (aFocused) 2.dp else 1.dp,
-                                color = if (aFocused) Palette.FocusCyan else Palette.CardBorderIdle,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .onFocusChanged { aFocused = it.isFocused }
-                            .clickable { onSelectAddonItem(item) },
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
-                            AsyncImage(
-                                model = item.posterUrl,
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            Surface(
-                                color = Color.Black.copy(alpha = 0.72f),
-                                shape = RoundedCornerShape(bottomEnd = 8.dp),
-                                modifier = Modifier.align(Alignment.TopStart),
-                            ) {
-                                Text(
-                                    text = item.addonName,
-                                    color = Palette.Gold,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            text = item.title,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                        )
-                    }
+        val cardWidth = if (config.screenWidthDp >= 840) 216.dp else 184.dp
+        val groupedAddons = remember(addonResults) {
+            addonResults
+                .groupBy { it.addonId.ifBlank { it.addonName.ifBlank { "إضافة" } } }
+                .values
+                .filter { it.isNotEmpty() }
+                .map { group ->
+                    val label = group.first().addonName.ifBlank { group.first().addonId.ifBlank { "إضافة" } }
+                    label to group
                 }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
         }
 
-        if (results.isEmpty() && people.isEmpty() && addonResults.isEmpty()) {
+        if (results.isEmpty() && people.isEmpty() && groupedAddons.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "لا توجد نتائج مطابقة لـ \"$query\"",
@@ -229,11 +175,58 @@ fun SearchResultsScreen(
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(bottom = 28.dp),
+                modifier = Modifier.fillMaxSize(),
             ) {
-                items(results, key = { it.contentKey }) { item ->
-                    SearchResultCard(item = item, onClick = { onSelect(item) })
+                if (results.isNotEmpty()) {
+                    item(key = "tmdb_search_row") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "TMDB (${results.size})",
+                                color = Palette.FocusCyan,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                items(results, key = { it.contentKey }) { item ->
+                                    HorizontalTmdbSearchCard(
+                                        item = item,
+                                        cardWidth = cardWidth,
+                                        onClick = { onSelect(item) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                groupedAddons.forEach { (addonLabel, groupItems) ->
+                    item(key = "addon_search_row_$addonLabel") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "$addonLabel (${groupItems.size})",
+                                color = Palette.Gold,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                items(groupItems, key = { "${it.addonId}_${it.type}_${it.id}" }) { item ->
+                                    HorizontalAddonSearchCard(
+                                        item = item,
+                                        cardWidth = cardWidth,
+                                        onClick = { onSelectAddonItem(item) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -241,113 +234,160 @@ fun SearchResultsScreen(
 }
 
 @Composable
-private fun SearchResultCard(
+private fun HorizontalTmdbSearchCard(
     item: InstantMediaItem,
+    cardWidth: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val genreLabel = TmdbCatalog.primaryGenreLabel(item.genreIds)
+    val imageUrl = item.backdropUrl?.takeIf { it.isNotBlank() } ?: item.posterUrl
 
-    Card(
+    Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .scale(if (isFocused) 1.02f else 1f)
+            .width(cardWidth)
+            .scale(if (isFocused) 1.04f else 1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Palette.CardSurface)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Palette.FocusCyan else Palette.CardSurfaceElevated,
-                shape = RoundedCornerShape(14.dp),
+                color = if (isFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                shape = RoundedCornerShape(12.dp),
             )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Palette.CardSurface),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .aspectRatio(16f / 9f)
+                .background(Palette.CinematicBgSecondary),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(74.dp)
-                    .height(108.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Palette.CinematicBgSecondary),
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Surface(
+                color = if (item.mediaType == InstantMediaType.TV) Palette.Royal.copy(alpha = 0.88f) else Palette.FocusCyan.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(bottomEnd = 8.dp),
+                modifier = Modifier.align(Alignment.TopStart),
             ) {
-                if (!item.posterUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = item.posterUrl,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                Text(
+                    text = if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم",
+                    color = if (item.mediaType == InstantMediaType.TV) Color.White else Palette.CinematicBg,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            item.rating?.let { score ->
+                Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(bottomStart = 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
+                    Text(
+                        text = "★ ${String.format(Locale.US, "%.1f", score)}",
+                        color = Palette.Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
+        }
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = item.title,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item.releaseYear?.let { year ->
                 Text(
-                    text = item.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = "$year",
+                    color = Palette.TextDim,
+                    fontSize = 10.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            }
+        }
+    }
+}
+
+@Composable
+private fun HorizontalAddonSearchCard(
+    item: AddonCatalogItem,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .width(cardWidth)
+            .scale(if (isFocused) 1.04f else 1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Palette.CardSurfaceElevated)
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) Palette.FocusCyan else Palette.CardBorderIdle,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .onFocusChanged { isFocused = it.isFocused }
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Palette.CinematicBgSecondary),
+        ) {
+            if (!item.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.posterUrl,
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            item.rating?.let { score ->
+                Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(bottomStart = 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd),
                 ) {
-                    Surface(
-                        color = if (item.mediaType == InstantMediaType.TV) Palette.Royal.copy(alpha = 0.88f) else Palette.FocusCyan.copy(alpha = 0.85f),
-                        shape = RoundedCornerShape(6.dp),
-                    ) {
-                        Text(
-                            text = if (item.mediaType == InstantMediaType.TV) "مسلسل" else "فيلم",
-                            color = if (item.mediaType == InstantMediaType.TV) Color.White else Palette.CinematicBg,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                    item.rating?.let { score ->
-                        Text(
-                            text = "★ ${String.format(Locale.US, "%.1f", score)}",
-                            color = Palette.Gold,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    item.releaseYear?.let { year ->
-                        Text(
-                            text = "$year",
-                            color = Palette.Text,
-                            fontSize = 11.sp,
-                        )
-                    }
-                    if (!genreLabel.isNullOrBlank()) {
-                        Text(
-                            text = "• $genreLabel",
-                            color = Palette.FocusCyan,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (item.overview.isNotBlank()) {
                     Text(
-                        text = item.overview,
-                        color = Palette.Text,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "★ ${String.format(Locale.US, "%.1f", score)}",
+                        color = Palette.Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
+            }
+        }
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = item.title,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            item.releaseYear?.takeIf { it.isNotBlank() }?.let { year ->
+                Text(
+                    text = year,
+                    color = Palette.TextDim,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
             }
         }
     }

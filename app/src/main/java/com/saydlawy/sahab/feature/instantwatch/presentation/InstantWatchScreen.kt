@@ -53,6 +53,8 @@ private sealed class InstantWatchRoute {
     data class SearchResults(val query: String, val items: List<InstantMediaItem>, val people: List<Pair<Int, String>> = emptyList(), val addonResults: List<AddonCatalogItem> = emptyList()) : InstantWatchRoute()
     data class Details(val item: InstantMediaItem) : InstantWatchRoute()
     data class Browse(val target: InstantBrowseTarget) : InstantWatchRoute()
+    data class AddonCategories(val addonId: String, val addonName: String, val rows: List<AddonCatalogRow>) : InstantWatchRoute()
+    data class AddonCategoryGrid(val row: AddonCatalogRow) : InstantWatchRoute()
 }
 
 @Composable
@@ -514,14 +516,42 @@ fun InstantWatchScreen(
                 isTorrentLoading = true
                 scope.launch {
                     val directList = if (!item.addonId.isNullOrBlank() && !item.addonItemId.isNullOrBlank()) {
+                        val primaryType = item.addonType?.takeIf { it.isNotBlank() }
+                            ?: if (item.mediaType == InstantMediaType.TV) "series" else "movie"
                         val epTargetId = if (season != null && episode != null) {
                             item.addonEpisodes.firstOrNull { it.season == season && it.episode == episode }?.id
                         } else null
-                        sessionManager.torrentBridge.fetchDirectAddonStreams(
+                        val firstId = epTargetId ?: item.addonItemId
+                        var found = sessionManager.torrentBridge.fetchDirectAddonStreams(
                             addonId = item.addonId,
-                            type = item.addonType ?: "movie",
-                            itemId = epTargetId ?: item.addonItemId,
+                            type = primaryType,
+                            itemId = firstId,
                         )
+                        if (found.isEmpty() && season != null && episode != null) {
+                            val fallbackEpId = item.addonEpisodes.firstOrNull()?.id
+                            if (!fallbackEpId.isNullOrBlank() && fallbackEpId != firstId) {
+                                found = sessionManager.torrentBridge.fetchDirectAddonStreams(
+                                    addonId = item.addonId,
+                                    type = primaryType,
+                                    itemId = fallbackEpId,
+                                )
+                            }
+                        }
+                        if (found.isEmpty() && season != null && episode != null && !item.addonItemId.contains(":")) {
+                            found = sessionManager.torrentBridge.fetchDirectAddonStreams(
+                                addonId = item.addonId,
+                                type = primaryType,
+                                itemId = "${item.addonItemId}:$season:$episode",
+                            )
+                        }
+                        if (found.isEmpty() && !primaryType.equals("movie", ignoreCase = true)) {
+                            found = sessionManager.torrentBridge.fetchDirectAddonStreams(
+                                addonId = item.addonId,
+                                type = "movie",
+                                itemId = item.addonItemId,
+                            )
+                        }
+                        found
                     } else {
                         emptyList()
                     }
@@ -800,6 +830,47 @@ fun InstantWatchScreen(
             }
             return
         }
+        is InstantWatchRoute.AddonCategories -> {
+            Column(modifier = modifier.fillMaxSize().background(Palette.CinematicBg)) {
+                com.saydlawy.sahab.ui.components.SahabTopBar(
+                    current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+                    onBack = { navigateBack() },
+                )
+                InstantAddonCategoriesScreen(
+                    addonName = r.addonName,
+                    rows = r.rows,
+                    onSelectItem = { handleAddonItemSelected(it) },
+                    onSeeMoreCategory = { row -> navigateTo(InstantWatchRoute.AddonCategoryGrid(row)) },
+                    onBack = { navigateBack() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+            return
+        }
+        is InstantWatchRoute.AddonCategoryGrid -> {
+            Column(modifier = modifier.fillMaxSize().background(Palette.CinematicBg)) {
+                com.saydlawy.sahab.ui.components.SahabTopBar(
+                    current = com.saydlawy.sahab.ui.Routes.INSTANT_WATCH,
+                    onBack = { navigateBack() },
+                )
+                InstantAddonCategoryGridScreen(
+                    row = r.row,
+                    onSelectItem = { handleAddonItemSelected(it) },
+                    onLoadMorePage = { skip ->
+                        sessionManager.torrentBridge.fetchCatalogPage(
+                            addonId = r.row.addonId,
+                            catalogType = r.row.type,
+                            catalogId = r.row.catalogId,
+                            genre = null,
+                            skip = skip,
+                        )
+                    },
+                    onBack = { navigateBack() },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+            return
+        }
         InstantWatchRoute.Home -> Unit
     }
 
@@ -903,25 +974,39 @@ fun InstantWatchScreen(
                             )
                         }
                     } else {
-                        items(recentHistory, key = { "lib_${it.contentKey}" }) { entry ->
-                            Box(modifier = Modifier.padding(horizontal = horizontalPad)) {
-                                RecentWatchCard(
-                                    entry = entry,
-                                    onClick = {
-                                        val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
-                                        handleMediaSelected(
-                                            InstantMediaItem(
-                                                tmdbId = entry.tmdbId,
-                                                mediaType = type,
-                                                title = entry.title,
-                                                originalTitle = entry.originalTitle ?: entry.title,
-                                                releaseYear = entry.releaseYear,
-                                                posterUrl = entry.posterUrl,
-                                                imdbId = entry.imdbId,
-                                            ),
+                        val libCols = if (isTv) 4 else 2
+                        val libRows = recentHistory.chunked(libCols)
+                        items(libRows, key = { row -> "lib_row_${row.first().contentKey}" }) { rowEntries ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = horizontalPad),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rowEntries.forEach { entry ->
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        RecentWatchCard(
+                                            entry = entry,
+                                            onClick = {
+                                                val type = if (entry.mediaType == "tv") InstantMediaType.TV else InstantMediaType.MOVIE
+                                                handleMediaSelected(
+                                                    InstantMediaItem(
+                                                        tmdbId = entry.tmdbId,
+                                                        mediaType = type,
+                                                        title = entry.title,
+                                                        originalTitle = entry.originalTitle ?: entry.title,
+                                                        releaseYear = entry.releaseYear,
+                                                        posterUrl = entry.posterUrl,
+                                                        imdbId = entry.imdbId,
+                                                    ),
+                                                )
+                                            },
                                         )
-                                    },
-                                )
+                                    }
+                                }
+                                repeat(libCols - rowEntries.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -983,10 +1068,28 @@ fun InstantWatchScreen(
                     horizontalPad = horizontalPad,
                 )
             }
-            if (isFeedLoading || isPlaysLoading || addonDiscoverLoading) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Palette.FocusCyan)
+            if (isLoading || isFeedLoading || isPlaysLoading || addonDiscoverLoading) {
+                item(key = "instant_watch_loading") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            color = Palette.FocusCyan,
+                            modifier = Modifier.size(26.dp),
+                            strokeWidth = 2.5.dp,
+                        )
+                        if (isLoading) {
+                            Text(
+                                text = statusMessage ?: "جارٍ البحث في TMDB والإضافات...",
+                                color = Palette.Text,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
             }
@@ -1180,6 +1283,40 @@ fun InstantWatchScreen(
                                 { focusedItem = it },
                                 subtitle = "الأنمي الياباني الأكثر شعبية",
                             )
+                        }
+                    }
+                    val groupedHomeAddons = addonCatalogRows
+                        .filter { it.items.isNotEmpty() }
+                        .groupBy { it.addonId.ifBlank { it.addonName.ifBlank { it.id } } }
+                        .values
+                        .toList()
+                    groupedHomeAddons.forEach { groupRows ->
+                        val firstRow = groupRows.first()
+                        val addonKey = firstRow.addonId.ifBlank { firstRow.addonName.ifBlank { firstRow.id } }
+                        val addonLabel = firstRow.addonName.ifBlank { firstRow.title }
+                        val mergedItems = groupRows
+                            .flatMap { it.items }
+                            .distinctBy { "${it.type}_${it.id}" }
+                            .take(24)
+                        if (mergedItems.isNotEmpty()) {
+                            item(key = "home_addon_$addonKey") {
+                                AddonHomeSummaryRow(
+                                    addonName = addonLabel,
+                                    items = mergedItems,
+                                    catalogCount = groupRows.size,
+                                    horizontalPad = horizontalPad,
+                                    onSelectItem = ::handleAddonItemSelected,
+                                    onSeeMore = {
+                                        navigateTo(
+                                            InstantWatchRoute.AddonCategories(
+                                                addonId = addonKey,
+                                                addonName = addonLabel,
+                                                rows = groupRows,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
             } else {
