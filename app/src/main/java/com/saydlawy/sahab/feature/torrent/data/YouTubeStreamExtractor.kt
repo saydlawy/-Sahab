@@ -53,8 +53,17 @@ internal class YouTubeStreamExtractor(
         ),
     )
 
+    @Volatile
+    var lastError: String? = null
+        private set
+
     suspend fun extract(urlOrId: String): YouTubeExtractedStream? = withContext(Dispatchers.IO) {
-        val videoId = extractVideoId(urlOrId) ?: return@withContext null
+        lastError = null
+        val videoId = extractVideoId(urlOrId)
+        if (videoId == null) {
+            lastError = "رابط يوتيوب غير صالح"
+            return@withContext null
+        }
 
         // 1. Primary: Lightweight InnerTube API
         for (profile in profiles) {
@@ -63,7 +72,15 @@ internal class YouTubeStreamExtractor(
         }
 
         // 2. Fallback: NewPipeExtractor (handles signature/poToken/client changes)
-        runCatching { extractWithNewPipe(videoId) }.getOrNull()
+        val npResult = runCatching { extractWithNewPipe(videoId) }
+        npResult.onFailure { e ->
+            lastError = "NewPipe: ${e.javaClass.simpleName}: ${e.message?.take(120)}"
+        }
+        val stream = npResult.getOrNull()
+        if (stream == null && lastError == null) {
+            lastError = "NewPipe: لم يتم العثور على رابط بث مباشر"
+        }
+        stream
     }
 
     private fun ensureNewPipeInitialized() {

@@ -167,7 +167,7 @@ class TorrentFeatureController(
                     headers = candidate.headers + extracted.headers,
                 )
             } else {
-                TorrentResolutionResult.Error("تعذّر استخراج بث يوتيوب المباشر عبر InnerTube API")
+                TorrentResolutionResult.Error(youTubeExtractor.lastError ?: "تعذّر استخراج بث يوتيوب المباشر")
             }
         }
         if (candidate.isDirectHttp) {
