@@ -254,7 +254,7 @@ class StremioAddonClient(
                 Regex("(?i)xt=urn:btih:([a-zA-Z0-9]{32,40})").find(rawUrl)?.groupValues?.getOrNull(1)
             } else null
             val magnetTrackers = if (isMagnetUrl) {
-                Regex("(?i)(?:\?|&)tr=([^&]+)").findAll(rawUrl)
+                Regex("""(?i)(?:\?|&)tr=([^&]+)""").findAll(rawUrl)
                     .mapNotNull { m -> runCatching { java.net.URLDecoder.decode(m.groupValues[1], "UTF-8") }.getOrNull() }
                     .filter { it.isNotBlank() }
                     .toList()
