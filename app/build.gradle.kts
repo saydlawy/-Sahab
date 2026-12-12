@@ -159,5 +159,5 @@ dependencies {
     implementation(libs.googleid)
     debugImplementation(libs.firebase.appdistribution)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.6")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
 }
