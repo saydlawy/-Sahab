@@ -43,3 +43,8 @@
 
 # WorkManager CoroutineWorker
 -keep class com.saydlawy.sahab.data.CatalogSyncWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# NewPipeExtractor / Rhino (desktop JDK classes not present on Android)
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn org.mozilla.javascript.**
