@@ -67,6 +67,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -157,4 +158,6 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
     debugImplementation(libs.firebase.appdistribution)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.6")
 }

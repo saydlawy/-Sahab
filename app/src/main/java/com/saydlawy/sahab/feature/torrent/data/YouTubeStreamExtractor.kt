@@ -7,6 +7,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request as NpRequest
+import org.schabi.newpipe.extractor.downloader.Response as NpResponse
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 data class YouTubeExtractedStream(
     val streamUrl: String,
@@ -49,11 +55,61 @@ internal class YouTubeStreamExtractor(
 
     suspend fun extract(urlOrId: String): YouTubeExtractedStream? = withContext(Dispatchers.IO) {
         val videoId = extractVideoId(urlOrId) ?: return@withContext null
+
+        // 1. Primary: Lightweight InnerTube API
         for (profile in profiles) {
             val result = runCatching { fetchWithProfile(videoId, profile) }.getOrNull()
             if (result != null) return@withContext result
         }
-        null
+
+        // 2. Fallback: NewPipeExtractor (handles signature/poToken/client changes)
+        runCatching { extractWithNewPipe(videoId) }.getOrNull()
+    }
+
+    private fun ensureNewPipeInitialized() {
+        if (!newPipeInitialized) {
+            synchronized(newPipeInitLock) {
+                if (!newPipeInitialized) {
+                    NewPipe.init(OkHttpNewPipeDownloader(okHttpClient))
+                    newPipeInitialized = true
+                }
+            }
+        }
+    }
+
+    private fun extractWithNewPipe(videoId: String): YouTubeExtractedStream? {
+        ensureNewPipeInitialized()
+        val watchUrl = "https://www.youtube.com/watch?v=$videoId"
+        val extractor = ServiceList.YouTube.getStreamExtractor(watchUrl)
+        extractor.fetchPage()
+
+        // 1. HLS manifest (best for live channels & adaptive playback in ExoPlayer)
+        val hlsUrl = extractor.hlsUrl.orEmpty().trim()
+        if (hlsUrl.startsWith("http")) {
+            return YouTubeExtractedStream(streamUrl = hlsUrl)
+        }
+
+        // 2. Progressive muxed video+audio streams (highest resolution)
+        val bestProgressive = extractor.videoStreams
+            .orEmpty()
+            .filter { !it.content.isNullOrBlank() && it.content.startsWith("http") }
+            .maxByOrNull { parseResolution(it.resolution) }
+        if (bestProgressive != null) {
+            return YouTubeExtractedStream(streamUrl = bestProgressive.content)
+        }
+
+        // 3. DASH MPD fallback
+        val dashUrl = extractor.dashMpdUrl.orEmpty().trim()
+        if (dashUrl.startsWith("http")) {
+            return YouTubeExtractedStream(streamUrl = dashUrl)
+        }
+
+        return null
+    }
+
+    private fun parseResolution(res: String?): Int {
+        if (res.isNullOrBlank()) return 0
+        return Regex("""(\d+)""").find(res)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
     }
 
     private fun fetchWithProfile(videoId: String, profile: ClientProfile): YouTubeExtractedStream? {
@@ -91,13 +147,11 @@ internal class YouTubeStreamExtractor(
             val streamingData = root.optJSONObject("streamingData") ?: return null
             val headers = mapOf("User-Agent" to profile.userAgent)
 
-            // 1. Live streams & HLS manifests (best for ExoPlayer / Media3)
             val hlsUrl = streamingData.optString("hlsManifestUrl").trim()
             if (hlsUrl.startsWith("http")) {
                 return YouTubeExtractedStream(streamUrl = hlsUrl, headers = headers)
             }
 
-            // 2. Direct progressive MP4 (video + audio muxed)
             val formats = streamingData.optJSONArray("formats")
             if (formats != null) {
                 var bestUrl: String? = null
@@ -120,7 +174,56 @@ internal class YouTubeStreamExtractor(
         return null
     }
 
+    private class OkHttpNewPipeDownloader(
+        private val client: OkHttpClient,
+    ) : Downloader() {
+        override fun execute(request: NpRequest): NpResponse {
+            val httpMethod = request.httpMethod()
+            val url = request.url()
+            val dataToSend = request.dataToSend()
+
+            val requestBody = when {
+                dataToSend != null -> dataToSend.toRequestBody(null)
+                httpMethod.equals("POST", ignoreCase = true) || httpMethod.equals("PUT", ignoreCase = true) ->
+                    ByteArray(0).toRequestBody(null)
+                else -> null
+            }
+
+            val builder = Request.Builder()
+                .method(httpMethod, requestBody)
+                .url(url)
+                .header("User-Agent", DEFAULT_USER_AGENT)
+
+            request.headers().forEach { (key, values) ->
+                builder.removeHeader(key)
+                values.forEach { value -> builder.addHeader(key, value) }
+            }
+
+            client.newCall(builder.build()).execute().use { resp ->
+                if (resp.code == 429) {
+                    throw ReCaptchaException("reCaptcha Challenge requested", url)
+                }
+                val body = resp.body?.string().orEmpty()
+                val latestUrl = resp.request.url.toString()
+                return NpResponse(
+                    resp.code,
+                    resp.message,
+                    resp.headers.toMultimap(),
+                    body,
+                    latestUrl,
+                )
+            }
+        }
+    }
+
     companion object {
+        private const val DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
+
+        @Volatile
+        private var newPipeInitialized = false
+        private val newPipeInitLock = Any()
+
         private val YT_URL_REGEX = Regex(
             """(?:youtube\.com/(?:watch\?.*v=|live/|shorts/|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})""",
             RegexOption.IGNORE_CASE,
