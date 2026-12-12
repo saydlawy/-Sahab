@@ -7,6 +7,7 @@ sealed class ResolvedPlaybackSource {
     data class NativeMedia3(
         val streamUrl: String,
         val subtitle: ResolvedSubtitleTrack? = null,
+        val audioUrl: String? = null,
     ) : ResolvedPlaybackSource()
 
     data class Rejected(val reason: String) : ResolvedPlaybackSource()

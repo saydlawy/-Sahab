@@ -407,6 +407,7 @@ fun InstantPlayerScreen(
                 is ResolvedPlaybackSource.NativeMedia3 -> {
                     NativeMedia3Player(
                         streamUrl = src.streamUrl,
+                        audioUrl = src.audioUrl,
                         headers = session.headers,
                         preferArabicEmbeddedSubtitles = torrentSettings.preferArabicSubtitle,
                         disableEmbeddedSubtitles = subtitleCues.isNotEmpty(),

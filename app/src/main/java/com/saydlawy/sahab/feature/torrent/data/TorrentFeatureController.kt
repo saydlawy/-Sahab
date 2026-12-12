@@ -165,6 +165,7 @@ class TorrentFeatureController(
                 TorrentResolutionResult.Ready(
                     streamUrl = extracted.streamUrl,
                     headers = candidate.headers + extracted.headers,
+                    audioUrl = extracted.audioUrl,
                 )
             } else {
                 TorrentResolutionResult.Error(youTubeExtractor.lastError ?: "تعذّر استخراج بث يوتيوب المباشر")

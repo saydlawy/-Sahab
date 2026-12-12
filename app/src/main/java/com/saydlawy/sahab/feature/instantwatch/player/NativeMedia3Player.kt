@@ -57,6 +57,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
@@ -169,6 +170,7 @@ class Media3PlayerController {
 fun NativeMedia3Player(
     streamUrl: String,
     subtitle: ResolvedSubtitleTrack?,
+    audioUrl: String? = null,
     resumePositionMs: Long,
     onProgressUpdate: (positionMs: Long, durationMs: Long) -> Unit,
     onPlaybackError: (String) -> Unit,
@@ -187,7 +189,7 @@ fun NativeMedia3Player(
     val context = LocalContext.current
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
 
-    val exoPlayer = remember(context, headers) {
+    val mediaSourceFactory = remember(headers) {
         val userAgent = headers["User-Agent"] ?: headers["user-agent"]
             ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
         val cleanHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
@@ -202,6 +204,10 @@ fun NativeMedia3Player(
                     setDefaultRequestProperties(cleanHeaders)
                 }
             }
+        DefaultMediaSourceFactory(httpFactory)
+    }
+
+    val exoPlayer = remember(context, mediaSourceFactory) {
 
         val renderersFactory = DefaultRenderersFactory(context)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -229,7 +235,7 @@ fun NativeMedia3Player(
             .build()
 
         ExoPlayer.Builder(context, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setTrackSelector(trackSelector)
             .setAudioAttributes(audioAttributes, true)
@@ -254,7 +260,7 @@ fun NativeMedia3Player(
     var osdPing by remember { mutableIntStateOf(0) }
     val surfaceFocus = focusRequester
 
-    LaunchedEffect(streamUrl, subtitle?.url, exoPlayer) {
+    LaunchedEffect(streamUrl, audioUrl, subtitle?.url, exoPlayer) {
         val builder = MediaItem.Builder().setUri(Uri.parse(streamUrl))
         if (subtitle != null && subtitle.url.isNotBlank()) {
             val subConfig = MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
@@ -266,7 +272,13 @@ fun NativeMedia3Player(
             builder.setSubtitleConfigurations(listOf(subConfig))
         }
         val targetPosMs = exoPlayer.currentPosition.takeIf { it > 0L } ?: resumePositionMs
-        exoPlayer.setMediaItem(builder.build())
+        if (!audioUrl.isNullOrBlank()) {
+            val videoSource = mediaSourceFactory.createMediaSource(builder.build())
+            val audioSource = mediaSourceFactory.createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
+            exoPlayer.setMediaSource(MergingMediaSource(videoSource, audioSource))
+        } else {
+            exoPlayer.setMediaItem(builder.build())
+        }
         if (targetPosMs > 0L) {
             exoPlayer.seekTo(targetPosMs)
         }

@@ -689,7 +689,7 @@ fun InstantWatchScreen(
                                         item = tItem,
                                         seasonNumber = tSeason,
                                         episodeNumber = tEp,
-                                        source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl),
+                                        source = ResolvedPlaybackSource.NativeMedia3(streamUrl = res.streamUrl, audioUrl = res.audioUrl),
                                         resumePositionMs = resumePos,
                                         headers = res.headers,
                                         torrServerHashToCleanup = res.torrServerHashToCleanup,

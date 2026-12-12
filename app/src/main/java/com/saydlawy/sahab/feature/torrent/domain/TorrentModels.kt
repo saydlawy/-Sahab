@@ -156,6 +156,7 @@ sealed class TorrentResolutionResult {
         val streamUrl: String,
         val headers: Map<String, String> = emptyMap(),
         val torrServerHashToCleanup: String? = null,
+        val audioUrl: String? = null,
     ) : TorrentResolutionResult()
 
     data class Error(val message: String) : TorrentResolutionResult()

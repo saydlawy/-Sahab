@@ -17,6 +17,7 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 data class YouTubeExtractedStream(
     val streamUrl: String,
     val headers: Map<String, String> = emptyMap(),
+    val audioUrl: String? = null,
 )
 
 internal class YouTubeStreamExtractor(
@@ -106,13 +107,45 @@ internal class YouTubeStreamExtractor(
             return YouTubeExtractedStream(streamUrl = hlsUrl)
         }
 
-        // 2. Progressive muxed video+audio streams (highest resolution)
+        // 2. High-res adaptive video-only (1080p/4K) + best audio stream for MergingMediaSource
+        val bestVideoOnly = extractor.videoOnlyStreams
+            .orEmpty()
+            .filter { !it.content.isNullOrBlank() && it.content.startsWith("http") }
+            .maxWithOrNull(
+                compareBy<org.schabi.newpipe.extractor.stream.VideoStream> { parseResolution(it.resolution) }
+                    .thenBy { if (it.format?.suffix.equals("mp4", ignoreCase = true)) 1 else 0 }
+                    .thenBy { it.fps }
+            )
+        val bestAudio = extractor.audioStreams
+            .orEmpty()
+            .filter { !it.content.isNullOrBlank() && it.content.startsWith("http") }
+            .maxWithOrNull(
+                compareBy<org.schabi.newpipe.extractor.stream.AudioStream> {
+                    if (it.format?.suffix.equals("m4a", ignoreCase = true)) 1 else 0
+                }.thenBy { it.averageBitrate }
+            )
+        if (bestVideoOnly != null && bestAudio != null && parseResolution(bestVideoOnly.resolution) > 720) {
+            return YouTubeExtractedStream(
+                streamUrl = bestVideoOnly.content,
+                audioUrl = bestAudio.content,
+            )
+        }
+
+        // 3. Progressive muxed video+audio streams (highest resolution)
         val bestProgressive = extractor.videoStreams
             .orEmpty()
             .filter { !it.content.isNullOrBlank() && it.content.startsWith("http") }
             .maxByOrNull { parseResolution(it.resolution) }
         if (bestProgressive != null) {
             return YouTubeExtractedStream(streamUrl = bestProgressive.content)
+        }
+
+        // Fallback to any adaptive pair if no progressive stream exists
+        if (bestVideoOnly != null && bestAudio != null) {
+            return YouTubeExtractedStream(
+                streamUrl = bestVideoOnly.content,
+                audioUrl = bestAudio.content,
+            )
         }
 
         // 3. DASH MPD fallback
