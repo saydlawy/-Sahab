@@ -340,6 +340,19 @@ private fun LayoutWireframePreview(style: VodLayoutStyle, active: Boolean) {
                     }
                 }
             }
+            VodLayoutStyle.CINEMA -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                    Box(Modifier.width(16.dp).height(34.dp).clip(RoundedCornerShape(4.dp)).background(barColor))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(4.dp)).background(barColor))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(4) {
+                                Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(3.dp)).background(cardColor))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

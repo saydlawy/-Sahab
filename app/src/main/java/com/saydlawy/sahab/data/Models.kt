@@ -14,6 +14,7 @@ enum class VodLayoutStyle(val id: String, val labelAr: String, val descAr: Strin
     CLASSIC("classic", "سحاب الكلاسيكي", "شبكة متوازنة بتصميم سحاب الأصلي"),
     PRIME("prime", "Prime Cinema", "واجهة عرض سينمائية بعرض بانورامي وتفاصيل سريعة"),
     NETFLIX("netflix", "Netflix Row", "بطل رئيسي + صفوف أفقية + قائمة أفضل ١٠"),
+    CINEMA("cinema", "سينما سحاب", "عمود تصنيفات جانبي + بانر سينمائي + صفوف أفقية وشبكة"),
 }
 
 /** الامتداد الافتراضي الموحد لأفلام وحلقات VOD عند خلوه من استجابة الخادم. */

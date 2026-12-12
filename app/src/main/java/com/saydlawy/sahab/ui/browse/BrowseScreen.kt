@@ -36,6 +36,7 @@ import com.saydlawy.sahab.ui.LocalDisplayMode
 import com.saydlawy.sahab.ui.Routes
 import com.saydlawy.sahab.ui.appViewModel
 import com.saydlawy.sahab.ui.browse.layouts.classic.ClassicBrowseLayout
+import com.saydlawy.sahab.ui.browse.layouts.cinema.CinemaBrowseLayout
 import com.saydlawy.sahab.ui.browse.layouts.netflix.NetflixBrowseLayout
 import com.saydlawy.sahab.ui.browse.layouts.prime.PrimeBrowseLayout
 import com.saydlawy.sahab.ui.components.LoadingBox
@@ -279,6 +280,17 @@ fun BrowseScreen(
                         favoriteIds = favoriteIds,
                         screenRecents = screenRecents,
                         listState = netflixFeedState,
+                        gridState = gridState,
+                        callbacks = callbacks,
+                    )
+                    VodLayoutStyle.CINEMA -> CinemaBrowseLayout(
+                        route = route,
+                        series = series,
+                        state = state,
+                        focusedDetailsFlow = vm.focusedDetails,
+                        items = items,
+                        favoriteIds = favoriteIds,
+                        screenRecents = screenRecents,
                         gridState = gridState,
                         callbacks = callbacks,
                     )
