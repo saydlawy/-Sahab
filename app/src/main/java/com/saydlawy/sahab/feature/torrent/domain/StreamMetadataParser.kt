@@ -91,10 +91,13 @@ object StreamMetadataParser {
     }
 
     fun sortCandidates(items: List<TorrentStreamCandidate>): List<TorrentStreamCandidate> =
-        items.sortedWith(
-            compareByDescending<TorrentStreamCandidate> { it.isInstantCached }
-                .thenByDescending { it.resolutionRank }
-                .thenByDescending { it.seeders ?: -1 }
-                .thenBy { it.sizeGb ?: 999.0 },
-        )
+        items
+            .filter { it.isPlayableInApp }
+            .sortedWith(
+                compareByDescending<TorrentStreamCandidate> { it.streamKind.priority }
+                    .thenByDescending { it.isInstantCached }
+                    .thenByDescending { it.resolutionRank }
+                    .thenByDescending { it.seeders ?: -1 }
+                    .thenBy { it.sizeGb ?: 999.0 },
+            )
 }

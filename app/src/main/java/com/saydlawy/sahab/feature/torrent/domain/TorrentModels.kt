@@ -145,10 +145,46 @@ data class TorrentStreamCandidate(
     val embeddedSubtitles: List<AddonSubtitleCandidate> = emptyList(),
 ) {
     val isDirectHttp: Boolean
-        get() = !directUrl.isNullOrBlank() && directUrl.startsWith("http")
+        get() = !directUrl.isNullOrBlank() &&
+            (directUrl.startsWith("http://", ignoreCase = true) || directUrl.startsWith("https://", ignoreCase = true))
+
+    val isYouTube: Boolean
+        get() = listOfNotNull(directUrl, externalUrl).any { url ->
+            val u = url.lowercase()
+            "youtube.com/" in u || "youtu.be/" in u || "m.youtube.com/" in u
+        }
+
+    val streamKind: StreamKind
+        get() = when {
+            isYouTube -> StreamKind.YOUTUBE
+            isDirectHttp -> {
+                val u = directUrl.orEmpty().lowercase()
+                when {
+                    ".m3u8" in u || "format=m3u8" in u || "/hls/" in u -> StreamKind.DIRECT_HLS
+                    ".mpd" in u || "/dash/" in u -> StreamKind.DIRECT_DASH
+                    else -> StreamKind.DIRECT_HTTP
+                }
+            }
+            !infoHash.isNullOrBlank() && isInstantCached -> StreamKind.DEBRID_CACHED
+            !infoHash.isNullOrBlank() -> StreamKind.TORRENT_P2P
+            else -> StreamKind.EXTERNAL
+        }
+
+    val isPlayableInApp: Boolean
+        get() = streamKind != StreamKind.EXTERNAL
 
     val isExternalOnly: Boolean
-        get() = !isDirectHttp && infoHash.isNullOrBlank() && !externalUrl.isNullOrBlank()
+        get() = streamKind == StreamKind.EXTERNAL
+}
+
+enum class StreamKind(val priority: Int, val labelAr: String) {
+    DIRECT_HLS(6, "بث HLS"),
+    DIRECT_DASH(5, "بث DASH"),
+    DIRECT_HTTP(5, "مباشر"),
+    DEBRID_CACHED(4, "فوري ⚡"),
+    YOUTUBE(3, "يوتيوب"),
+    TORRENT_P2P(2, "تورنت"),
+    EXTERNAL(0, "خارجي"),
 }
 
 sealed class TorrentResolutionResult {

@@ -157,10 +157,14 @@ class TorrentFeatureController(
     }
 
     override suspend fun resolveForPlayback(candidate: TorrentStreamCandidate): TorrentResolutionResult {
+        if (!candidate.isPlayableInApp) {
+            return TorrentResolutionResult.Error("هذا المصدر رابط خارجي غير مدعوم للتشغيل داخل التطبيق.")
+        }
         val ytCandidateUrl = listOfNotNull(candidate.directUrl, candidate.externalUrl)
             .firstOrNull { YouTubeStreamExtractor.isYouTubeUrl(it) }
-        if (ytCandidateUrl != null) {
-            val extracted = youTubeExtractor.extract(ytCandidateUrl)
+        if (ytCandidateUrl != null || candidate.isYouTube) {
+            val targetUrl = ytCandidateUrl ?: candidate.directUrl ?: candidate.externalUrl.orEmpty()
+            val extracted = youTubeExtractor.extract(targetUrl)
             return if (extracted != null) {
                 TorrentResolutionResult.Ready(
                     streamUrl = extracted.streamUrl,

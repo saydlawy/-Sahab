@@ -36,14 +36,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.saydlawy.sahab.feature.torrent.domain.StreamKind
 import com.saydlawy.sahab.feature.torrent.domain.TorrentStreamCandidate
 import java.util.Locale
 
 private enum class InlineQualityFilter(val labelAr: String) {
     ALL("الكل"),
-    INSTANT("فوري ⚡"),
+    DIRECT("مباشر ⚡"),
+    YOUTUBE("يوتيوب"),
+    DEBRID("Debrid ⚡"),
+    TORRENT("تورنت"),
     UHD_4K("4K"),
     FHD_1080("1080p"),
+}
+
+private fun InlineQualityFilter.matches(c: TorrentStreamCandidate): Boolean = when (this) {
+    InlineQualityFilter.ALL -> true
+    InlineQualityFilter.DIRECT -> c.streamKind == StreamKind.DIRECT_HLS ||
+        c.streamKind == StreamKind.DIRECT_DASH ||
+        c.streamKind == StreamKind.DIRECT_HTTP
+    InlineQualityFilter.YOUTUBE -> c.streamKind == StreamKind.YOUTUBE
+    InlineQualityFilter.DEBRID -> c.streamKind == StreamKind.DEBRID_CACHED
+    InlineQualityFilter.TORRENT -> c.streamKind == StreamKind.TORRENT_P2P
+    InlineQualityFilter.UHD_4K -> c.resolutionRank >= 4
+    InlineQualityFilter.FHD_1080 -> c.resolutionRank == 3
 }
 
 @Composable
@@ -59,7 +75,7 @@ fun InlineTorrentSourcesSection(
     modifier: Modifier = Modifier,
 ) {
     var selectedAddon by remember(streams) { mutableStateOf<String?>(null) }
-    var selectedFilter by remember { mutableStateOf(InlineQualityFilter.ALL) }
+    var selectedFilter by remember(streams) { mutableStateOf(InlineQualityFilter.ALL) }
 
     val addonNames = remember(streams) {
         streams.map { it.addonName.trim() }.filter { it.isNotBlank() }.distinct()
@@ -69,12 +85,7 @@ fun InlineTorrentSourcesSection(
         else streams.filter { it.addonName.trim() == selectedAddon }
     }
     val filtered = remember(addonScoped, selectedFilter) {
-        when (selectedFilter) {
-            InlineQualityFilter.ALL -> addonScoped
-            InlineQualityFilter.INSTANT -> addonScoped.filter { it.isInstantCached || it.isDirectHttp }
-            InlineQualityFilter.UHD_4K -> addonScoped.filter { it.resolutionRank >= 4 }
-            InlineQualityFilter.FHD_1080 -> addonScoped.filter { it.resolutionRank == 3 }
-        }
+        addonScoped.filter { selectedFilter.matches(it) }
     }
 
     Surface(
@@ -144,13 +155,11 @@ fun InlineTorrentSourcesSection(
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(InlineQualityFilter.entries) { filter ->
-                        val count = when (filter) {
-                            InlineQualityFilter.ALL -> addonScoped.size
-                            InlineQualityFilter.INSTANT -> addonScoped.count { it.isInstantCached || it.isDirectHttp }
-                            InlineQualityFilter.UHD_4K -> addonScoped.count { it.resolutionRank >= 4 }
-                            InlineQualityFilter.FHD_1080 -> addonScoped.count { it.resolutionRank == 3 }
-                        }
+                    val visibleFilters = InlineQualityFilter.entries.filter { f ->
+                        f == InlineQualityFilter.ALL || addonScoped.any { f.matches(it) }
+                    }
+                    items(visibleFilters) { filter ->
+                        val count = addonScoped.count { filter.matches(it) }
                         InlineChip(
                             label = "${filter.labelAr} ($count)",
                             selected = selectedFilter == filter,
@@ -262,9 +271,16 @@ private fun InlineStreamCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (candidate.isInstantCached || candidate.isDirectHttp) {
-                    SourceBadge(text = "⚡ فوري", bg = Color(0xFF064E3B), fg = Palette.Emerald)
+                val (kindLabel, kindBg, kindFg) = when (candidate.streamKind) {
+                    StreamKind.DIRECT_HLS,
+                    StreamKind.DIRECT_DASH,
+                    StreamKind.DIRECT_HTTP -> Triple("⚡ ${candidate.streamKind.labelAr}", Color(0xFF064E3B), Palette.Emerald)
+                    StreamKind.DEBRID_CACHED -> Triple("⚡ Debrid", Color(0xFF78350F), Palette.Gold)
+                    StreamKind.YOUTUBE -> Triple("▶ يوتيوب", Color(0xFF7F1D1D), Color(0xFFFCA5A5))
+                    StreamKind.TORRENT_P2P -> Triple("تورنت", Color(0xFF1E293B), Color(0xFFCBD5E1))
+                    StreamKind.EXTERNAL -> Triple("خارجي", Color(0xFF334155), Palette.TextDim)
                 }
+                SourceBadge(text = kindLabel, bg = kindBg, fg = kindFg)
                 if (candidate.resolution.isNotBlank()) {
                     SourceBadge(text = candidate.resolution, bg = Color(0xFF1E3A8A), fg = Palette.Glow)
                 }

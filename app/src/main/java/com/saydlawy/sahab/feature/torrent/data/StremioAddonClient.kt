@@ -246,18 +246,44 @@ class StremioAddonClient(
             ?: return emptyList()
 
         return parsed.streams.mapIndexedNotNull { idx, dto ->
-            val hasSource = !dto.url.isNullOrBlank() || !dto.infoHash.isNullOrBlank() || !dto.externalUrl.isNullOrBlank() || !dto.ytId.isNullOrBlank()
+            val rawUrl = dto.url?.trim().orEmpty().let { u ->
+                if (u.startsWith("//")) "https:$u" else u
+            }
+            val isMagnetUrl = rawUrl.startsWith("magnet:", ignoreCase = true)
+            val magnetHash = if (isMagnetUrl) {
+                Regex("(?i)xt=urn:btih:([a-zA-Z0-9]{32,40})").find(rawUrl)?.groupValues?.getOrNull(1)
+            } else null
+            val magnetTrackers = if (isMagnetUrl) {
+                Regex("(?i)(?:\?|&)tr=([^&]+)").findAll(rawUrl)
+                    .mapNotNull { m -> runCatching { java.net.URLDecoder.decode(m.groupValues[1], "UTF-8") }.getOrNull() }
+                    .filter { it.isNotBlank() }
+                    .toList()
+            } else emptyList()
+
+            val effectiveDirectUrl = rawUrl.takeIf {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+            }
+            val effectiveInfoHash = dto.infoHash?.trim()?.takeIf { it.isNotBlank() } ?: magnetHash
+            val effectiveExternalUrl = dto.externalUrl?.trim()
+                ?.let { u -> if (u.startsWith("//")) "https:$u" else u }
+                ?.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+                ?: dto.ytId?.trim()?.takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/watch?v=$it" }
+
+            val hasSource = effectiveDirectUrl != null || !effectiveInfoHash.isNullOrBlank() || effectiveExternalUrl != null
             if (!hasSource) return@mapIndexedNotNull null
-            val trackers = dto.sources
+
+            val trackers = (dto.sources
                 .filter { it.startsWith("tracker:", ignoreCase = true) }
                 .map { it.substringAfter(":").trim() }
-                .filter { it.isNotBlank() }
+                .filter { it.isNotBlank() } + magnetTrackers).distinct()
 
             val hints = dto.behaviorHints
             val proxyHeaders = hints?.proxyHeaders?.request.orEmpty()
             val embeddedSubs = dto.subtitles.mapIndexedNotNull { sIdx, sub ->
-                val subUrl = sub.url?.trim().orEmpty()
-                if (!subUrl.startsWith("http")) return@mapIndexedNotNull null
+                val subUrl = sub.url?.trim().orEmpty().let { u -> if (u.startsWith("//")) "https:$u" else u }
+                if (!subUrl.startsWith("http://", ignoreCase = true) && !subUrl.startsWith("https://", ignoreCase = true)) {
+                    return@mapIndexedNotNull null
+                }
                 AddonSubtitleCandidate(
                     id = sub.id?.takeIf { it.isNotBlank() } ?: "${addon.id}:sub:$idx:$sIdx",
                     url = subUrl,
@@ -265,25 +291,26 @@ class StremioAddonClient(
                     addonName = addon.name,
                 )
             }
-            StreamMetadataParser.parse(
+            val candidate = StreamMetadataParser.parse(
                 id = "${addon.id}:$idx",
                 addonName = addon.name,
                 nameField = dto.name,
                 titleField = dto.title ?: dto.description,
-                directUrl = dto.url,
-                infoHash = dto.infoHash,
+                directUrl = effectiveDirectUrl,
+                infoHash = effectiveInfoHash,
                 fileIdx = dto.fileIdx,
                 trackers = trackers,
             ).copy(
                 addonId = addon.id,
-                externalUrl = dto.externalUrl?.trim()?.takeIf { it.startsWith("http") }
-                    ?: dto.ytId?.trim()?.takeIf { it.isNotBlank() }?.let { "https://www.youtube.com/watch?v=$it" },
+                externalUrl = effectiveExternalUrl,
                 headers = proxyHeaders,
                 bingeGroup = hints?.bingeGroup?.trim()?.takeIf { it.isNotBlank() },
                 filename = hints?.filename?.trim()?.takeIf { it.isNotBlank() },
                 videoSize = hints?.videoSize,
                 embeddedSubtitles = embeddedSubs,
             )
+            if (!candidate.isPlayableInApp) return@mapIndexedNotNull null
+            candidate
         }
     }
 
