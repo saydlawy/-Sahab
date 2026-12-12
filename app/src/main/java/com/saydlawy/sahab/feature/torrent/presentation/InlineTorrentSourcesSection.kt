@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -84,8 +85,14 @@ fun InlineTorrentSourcesSection(
         if (selectedAddon == null) streams
         else streams.filter { it.addonName.trim() == selectedAddon }
     }
-    val filtered = remember(addonScoped, selectedFilter) {
-        addonScoped.filter { selectedFilter.matches(it) }
+    val visibleFilters = remember(addonScoped) {
+        InlineQualityFilter.entries.filter { f ->
+            f == InlineQualityFilter.ALL || addonScoped.any { f.matches(it) }
+        }
+    }
+    val activeFilter = if (selectedFilter in visibleFilters) selectedFilter else InlineQualityFilter.ALL
+    val filtered = remember(addonScoped, activeFilter) {
+        addonScoped.filter { activeFilter.matches(it) }
     }
 
     Surface(
@@ -136,7 +143,7 @@ fun InlineTorrentSourcesSection(
                         InlineChip(
                             label = "الكل (${streams.size})",
                             selected = selectedAddon == null,
-                            onClick = { selectedAddon = null },
+                            onClick = { selectedAddon = null; selectedFilter = InlineQualityFilter.ALL },
                         )
                     }
                     items(addonNames, key = { it }) { addon ->
@@ -144,7 +151,7 @@ fun InlineTorrentSourcesSection(
                         InlineChip(
                             label = "$addon ($count)",
                             selected = selectedAddon == addon,
-                            onClick = { selectedAddon = addon },
+                            onClick = { selectedAddon = addon; selectedFilter = InlineQualityFilter.ALL },
                         )
                     }
                 }
@@ -155,14 +162,11 @@ fun InlineTorrentSourcesSection(
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val visibleFilters = InlineQualityFilter.entries.filter { f ->
-                        f == InlineQualityFilter.ALL || addonScoped.any { f.matches(it) }
-                    }
-                    items(visibleFilters) { filter ->
+                    items(visibleFilters, key = { "filter_${it.name}" }) { filter ->
                         val count = addonScoped.count { filter.matches(it) }
                         InlineChip(
                             label = "${filter.labelAr} ($count)",
-                            selected = selectedFilter == filter,
+                            selected = activeFilter == filter,
                             onClick = { selectedFilter = filter },
                         )
                     }
@@ -229,7 +233,7 @@ fun InlineTorrentSourcesSection(
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(filtered, key = { it.id }) { candidate ->
+                        itemsIndexed(filtered, key = { idx, c -> "${c.id}#$idx" }) { _, candidate ->
                             InlineStreamCard(
                                 candidate = candidate,
                                 isResolving = resolvingId == candidate.id,
