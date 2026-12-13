@@ -262,6 +262,80 @@ class SeriesDetailViewModel(private val container: AppContainer, private val id:
     )
     val aiState = _aiState.asStateFlow()
 
+    fun translatePlot() {
+        viewModelScope.launch {
+            val details = _state.value.data
+            if (details == null || details.plot.isBlank()) {
+                _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Error("لا توجد قصة لترجمتها")
+                return@launch
+            }
+            _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Loading
+            val result = translatePlotWithKeyRotation(
+                container = container,
+                title = details.name,
+                plot = details.plot,
+            )
+            if (result == null) {
+                _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.NoKey
+                return@launch
+            }
+            when (result) {
+                is com.saydlawy.sahab.data.ai.GeminiResult.Success -> {
+                    val now = System.currentTimeMillis()
+                    val dao = container.catalogDb.movieDao()
+                    val existing = withContext(Dispatchers.IO) {
+                        runCatching { dao.findByStreamIdAndType(id, "series") }.getOrNull()
+                    }
+                    val entity = (existing ?: CatalogMovieEntity(
+                        sahabId = CatalogMovieEntity.idPending(id, "series"),
+                        novaStreamId = id,
+                        mediaType = "series",
+                        titleAr = details.name,
+                        year = details.year,
+                        posterUrl = details.cover,
+                        backdropUrl = details.backdrop,
+                        cast = details.cast,
+                        genre = details.genre,
+                        rating = cleanRating(details.rating),
+                        episodesJson = encodeEpisodesJson(details.episodes),
+                    )).copy(
+                        plot = result.story,
+                        plotSource = "gemini_translate",
+                        plotConfidence = result.confidence,
+                        identifiedTitle = existing?.identifiedTitle?.ifBlank { details.name } ?: details.name,
+                        needsEnrichment = 0,
+                        lastEnriched = now,
+                        lastSeen = now,
+                        needsCloudPush = 1,
+                        updatedAt = now,
+                        searchTitle = buildCatalogSearchTitle(
+                            existing?.titleAr ?: details.name,
+                            existing?.titleEn.orEmpty(),
+                            existing?.identifiedTitle.orEmpty(),
+                        ),
+                    )
+                    withContext(Dispatchers.IO) {
+                        runCatching { dao.upsert(entity) }
+                    }
+                    container.appScope.launch(Dispatchers.IO) {
+                        container.catalogSync.maybeAutoUploadToCloud(entity)
+                    }
+                    _state.update { st ->
+                        val d = st.data
+                        if (d != null) st.copy(data = d.copy(plot = result.story)) else st
+                    }
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Success(result.story, result.sources)
+                }
+                is com.saydlawy.sahab.data.ai.GeminiResult.RateLimited ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.RateLimited
+                is com.saydlawy.sahab.data.ai.GeminiResult.InvalidKey ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.InvalidKey
+                is com.saydlawy.sahab.data.ai.GeminiResult.Error ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Error(result.message)
+            }
+        }
+    }
+
     fun generateAiStory() {
         viewModelScope.launch {
             _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Loading

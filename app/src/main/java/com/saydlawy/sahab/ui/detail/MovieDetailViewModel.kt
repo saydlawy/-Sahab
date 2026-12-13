@@ -44,6 +44,100 @@ class MovieDetailViewModel(private val container: AppContainer, private val id: 
     private val _adminSaveMessage = MutableStateFlow<String?>(null)
     val adminSaveMessage = _adminSaveMessage.asStateFlow()
 
+    fun translatePlot() {
+        viewModelScope.launch {
+            val details = _state.value.data
+            if (details == null || details.plot.isBlank()) {
+                _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Error("لا توجد قصة لترجمتها")
+                return@launch
+            }
+            _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Loading
+            val entity = withContext(Dispatchers.IO) {
+                runCatching { container.catalogDb.movieDao().findByStreamId(id, "movie") }.getOrNull()
+            }
+            val result = translatePlotWithKeyRotation(
+                container = container,
+                title = details.name,
+                plot = details.plot,
+            )
+            if (result == null) {
+                _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.NoKey
+                return@launch
+            }
+            when (result) {
+                is com.saydlawy.sahab.data.ai.GeminiResult.Success -> {
+                    val now = System.currentTimeMillis()
+                    if (entity != null) {
+                        withContext(Dispatchers.IO) {
+                            container.catalogDb.movieDao().updateAiPlot(
+                                sahabId = entity.sahabId,
+                                plot = result.story,
+                                source = "gemini_translate",
+                                confidence = result.confidence,
+                                identifiedTitle = entity.identifiedTitle.ifBlank { details.name },
+                                now = now,
+                                searchTitle = buildCatalogSearchTitle(
+                                    entity.titleAr,
+                                    entity.titleEn,
+                                    entity.identifiedTitle,
+                                ),
+                            )
+                        }
+                    } else {
+                        val newEntity = CatalogMovieEntity(
+                            sahabId = CatalogMovieEntity.idPending(id, "movie"),
+                            novaStreamId = id,
+                            titleAr = details.name,
+                            year = details.year,
+                            plot = result.story,
+                            plotSource = "gemini_translate",
+                            plotConfidence = result.confidence,
+                            identifiedTitle = details.name,
+                            posterUrl = details.image,
+                            backdropUrl = details.backdrop,
+                            cast = details.cast,
+                            director = details.director,
+                            genre = details.genre,
+                            runtime = details.duration,
+                            rating = RatingSanitizer.format(details.rating),
+                            containerExtension = details.ext,
+                            needsEnrichment = 0,
+                            lastEnriched = now,
+                            lastSeen = now,
+                            needsCloudPush = 1,
+                            updatedAt = now,
+                            searchTitle = buildCatalogSearchTitle(details.name),
+                        )
+                        withContext(Dispatchers.IO) {
+                            runCatching { container.catalogDb.movieDao().upsert(newEntity) }
+                        }
+                    }
+                    val updated = withContext(Dispatchers.IO) {
+                        runCatching { container.catalogDb.movieDao().findByStreamId(id, "movie") }.getOrNull()
+                    }
+                    if (updated != null) {
+                        container.appScope.launch(Dispatchers.IO) {
+                            container.catalogSync.maybeAutoUploadToCloud(updated)
+                        }
+                        _state.update { DetailUiState(loading = false, data = updated.toMovieDetails()) }
+                    } else {
+                        _state.update { st ->
+                            val d = st.data
+                            if (d != null) st.copy(data = d.copy(plot = result.story)) else st
+                        }
+                    }
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Success(result.story, result.sources)
+                }
+                is com.saydlawy.sahab.data.ai.GeminiResult.RateLimited ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.RateLimited
+                is com.saydlawy.sahab.data.ai.GeminiResult.InvalidKey ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.InvalidKey
+                is com.saydlawy.sahab.data.ai.GeminiResult.Error ->
+                    _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Error(result.message)
+            }
+        }
+    }
+
     fun generateAiStory() {
         viewModelScope.launch {
             _aiState.value = com.saydlawy.sahab.data.ai.AiGenerationState.Loading

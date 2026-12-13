@@ -119,6 +119,78 @@ class GeminiStoryService(
         }
     }
 
+    suspend fun translatePlot(
+        title: String,
+        plot: String,
+        apiKey: String,
+    ): GeminiResult = withContext(Dispatchers.IO) {
+        try {
+            val prompt = buildString {
+                appendLine("ترجم وصف الفيلم أو المسلسل التالي إلى اللغة العربية الفصحى السلسة والطبيعية بأسلوب سينمائي مشوق.")
+                appendLine("أعد نص الترجمة العربية فقط بدون أي مقدمات أو علامات تنصيص أو شروحات.")
+                if (title.isNotBlank()) appendLine("العنوان: $title")
+                appendLine("النص:")
+                append(plot.trim())
+            }
+            val body = buildJsonObject {
+                putJsonArray("contents") {
+                    addJsonObject {
+                        putJsonArray("parts") {
+                            addJsonObject { put("text", prompt) }
+                        }
+                    }
+                }
+                putJsonObject("generationConfig") {
+                    put("temperature", 0.3)
+                    put("maxOutputTokens", 1024)
+                }
+            }.toString()
+
+            val url = "${baseUrl.trimEnd('/')}/v1beta/models/$model:generateContent"
+            val req = Request.Builder()
+                .url(url)
+                .header("x-goog-api-key", apiKey)
+                .header("Content-Type", "application/json")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+
+            awaitCall(req) { resp ->
+                val code = resp.code
+                if (code == 429) return@awaitCall GeminiResult.RateLimited
+                if (code == 401 || code == 403) return@awaitCall GeminiResult.InvalidKey
+                if (code == 400) {
+                    Log.e("GeminiStory", "translate 400: ${resp.body?.string().orEmpty()}")
+                    return@awaitCall GeminiResult.Error("الطلب مرفوض — تحقق من المفتاح")
+                }
+                if (!resp.isSuccessful) {
+                    Log.e("GeminiStory", "translate HTTP $code: ${resp.body?.string().orEmpty()}")
+                    return@awaitCall GeminiResult.Error("خطأ في الخدمة ($code)")
+                }
+                val raw = resp.body?.string().orEmpty()
+                val root = kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject
+                val textOut = root["candidates"]?.jsonArray?.firstOrNull()
+                    ?.jsonObject?.get("content")?.jsonObject
+                    ?.get("parts")?.jsonArray?.firstOrNull()
+                    ?.jsonObject?.get("text")?.jsonPrimitive?.content?.trim().orEmpty()
+                if (textOut.isBlank()) {
+                    GeminiResult.Error("لم تُنتج ترجمة صالحة")
+                } else {
+                    GeminiResult.Success(
+                        story = textOut,
+                        confidence = "high",
+                        identifiedTitle = title,
+                        sources = emptyList(),
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("GeminiStory", "translate exception", e)
+            GeminiResult.Error("تعذّر الاتصال بخدمات الذكاء الاصطناعي")
+        }
+    }
+
     private suspend fun <T> awaitCall(req: Request, parser: (Response) -> T): T =
         suspendCancellableCoroutine { cont ->
             val call = client.newCall(req)

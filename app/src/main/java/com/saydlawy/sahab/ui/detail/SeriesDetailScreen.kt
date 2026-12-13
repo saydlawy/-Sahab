@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,13 +123,7 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
     val details = state.data
     val displayMode = LocalDisplayMode.current
     val feedState = rememberRestorableLazyListState("series_detail_feed_$id")
-    val showTopBar by remember(displayMode, feedState) {
-        derivedStateOf {
-            displayMode == DisplayMode.TABLET_OR_TV ||
-                !feedState.canScrollBackward ||
-                (feedState.firstVisibleItemIndex == 0 && feedState.firstVisibleItemScrollOffset < 28)
-        }
-    }
+    val showTopBar = true
 
     Box(Modifier.fillMaxSize().background(Palette.CinematicBg)) {
         Column(Modifier.fillMaxSize()) {
@@ -153,6 +148,7 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
                         isAdminLocked = isAdminLocked,
                         feedState = feedState,
                         onGenerateStory = { vm.generateAiStory() },
+                        onTranslatePlot = { vm.translatePlot() },
                         onToggleFavorite = { vm.toggleFavorite(details) },
                         onRefresh = { showTmdbPicker.value = true },
                         onOpenAdminEdit = {
@@ -216,8 +212,9 @@ private fun SeriesNetflixContent(
     refreshingMetadata: Boolean,
     isAdmin: Boolean,
     isAdminLocked: Boolean,
-    feedState: androidx.compose.foundation.lazy.LazyListState,
+    feedState: LazyListState,
     onGenerateStory: () -> Unit,
+    onTranslatePlot: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRefresh: () -> Unit,
     onOpenAdminEdit: () -> Unit,
@@ -226,222 +223,363 @@ private fun SeriesNetflixContent(
     val focusNav = LocalFocusNavigation.current
     val screenKey = remember(details.id) { "series/${details.id}" }
     val displayMode = LocalDisplayMode.current
-    val isPortrait = displayMode == DisplayMode.PHONE_PORTRAIT
     val hPad = when (displayMode) {
-        DisplayMode.TABLET_OR_TV -> 28.dp
-        DisplayMode.PHONE_LANDSCAPE -> 18.dp
-        DisplayMode.PHONE_PORTRAIT -> 14.dp
+        DisplayMode.TABLET_OR_TV -> 24.dp
+        DisplayMode.PHONE_LANDSCAPE -> 16.dp
+        DisplayMode.PHONE_PORTRAIT -> 12.dp
     }
 
-    val seasons = details.seasons
-    var selectedSeasonIndex by remember(details.id) {
-        mutableIntStateOf(
-            focusNav.getSelectedSeason(details.id).coerceIn(0, (seasons.size - 1).coerceAtLeast(0))
-        )
+    val posterList = remember(details.id, details.posterUrls, details.cover) {
+        buildList {
+            if (details.cover.isNotBlank()) add(details.cover)
+            details.posterUrls.forEach { if (it.isNotBlank() && it !in this) add(it) }
+        }
     }
-    LaunchedEffect(selectedSeasonIndex) {
-        focusNav.saveSelectedSeason(details.id, selectedSeasonIndex)
+    var selectedPosterIndex by remember(details.id) { mutableIntStateOf(0) }
+    val activePoster = posterList.getOrElse(selectedPosterIndex) { details.cover }
+
+    val seasons = details.seasons
+    var selectedSeasonIndex by remember(details.id) { mutableIntStateOf(0) }
+    if (selectedSeasonIndex >= seasons.size && seasons.isNotEmpty()) {
+        selectedSeasonIndex = 0
     }
     val season = seasons.getOrNull(selectedSeasonIndex) ?: seasons.firstOrNull()
     val visibleEpisodes = remember(details.episodes, season) {
-        details.episodes.filter { it.season == season }
+        if (season == null) details.episodes
+        else details.episodes.filter { it.season == season }
     }
-
     val queue = remember(details) { details.episodes.map { playItem(details, it) } }
     val episodeIds = remember(details) { details.episodes.map { it.id }.toSet() }
     val progress = remember(recents, details.id, episodeIds) {
-        recents.filter {
-            it.kind == Kind.EPISODE && (it.groupId == details.id || it.id in episodeIds)
-        }.associateBy { it.id }
+        recents.filter { it.kind == Kind.EPISODE && (it.groupId == details.id || it.id in episodeIds) }
+            .associateBy { it.id }
     }
     val lastWatched = remember(recents, details.id, episodeIds) {
-        recents.firstOrNull {
-            it.kind == Kind.EPISODE && (it.groupId == details.id || it.id in episodeIds)
-        }
+        recents.filter { it.kind == Kind.EPISODE && (it.groupId == details.id || it.id in episodeIds) }
+            .maxByOrNull { it.updatedAt }
     }
     val resumeIndex = lastWatched?.let { last -> details.episodes.indexOfFirst { it.id == last.id } } ?: -1
     val resumePosMs = lastWatched?.positionMs ?: -1L
     val seasonsRowState = rememberRestorableLazyListState("series_seasons_${details.id}")
     val episodesRowState = rememberRestorableLazyListState("series_episodes_row_${details.id}_$selectedSeasonIndex")
+    val cleanRating = com.saydlawy.sahab.util.RatingSanitizer.format(details.rating)
+    val durationLabel = if (details.episodes.isNotEmpty()) "${details.episodes.size} حلقة" else ""
 
-    val backdropAlpha by remember(feedState) {
-        derivedStateOf {
-            if (feedState.firstVisibleItemIndex > 0) 0f
-            else (1f - (feedState.firstVisibleItemScrollOffset / 280f)).coerceIn(0f, 1f)
-        }
-    }
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = hPad, vertical = 8.dp),
+    ) {
+        val bannerHeight = (maxHeight * 0.30f).coerceIn(175.dp, 240.dp)
 
-    val heroMedia = details.backdrop.ifBlank {
-        visibleEpisodes.firstOrNull { it.image.isNotBlank() }?.image ?: details.cover
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        // خلفية بانر Netflix في أعلى الشاشة
-        SeriesHeroBackdrop(
-            backdropUrl = heroMedia,
-            fallbackCover = details.cover,
-            trailerUrl = details.trailerUrl,
-            title = details.name,
-            scrollAlpha = backdropAlpha,
-        )
-
-        LazyColumn(
-            state = feedState,
-            modifier = Modifier.fillMaxSize().focusRestorer(),
-            contentPadding = PaddingValues(start = hPad, end = hPad, top = 8.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. بانر المعلومات والأزرار في أول الصفحة
-            item(key = "series_hero_block") {
-                SeriesHeroInfoBlock(
-                    screenKey = screenKey,
-                    details = details,
-                    resumeIndex = resumeIndex,
-                    resumePositionMs = resumePosMs,
-                    queue = queue,
-                    isFavorite = isFavorite,
-                    refreshingMetadata = refreshingMetadata,
-                    isAdmin = isAdmin,
-                    isAdminLocked = isAdminLocked,
-                    onToggleFavorite = onToggleFavorite,
-                    onRefresh = onRefresh,
-                    onOpenAdminEdit = onOpenAdminEdit,
-                    onPlay = onPlay,
-                    modifier = Modifier
-                        .fillMaxWidth(if (isPortrait) 1f else 0.58f)
-                        .padding(top = if (isPortrait) 220.dp else 8.dp),
-                )
-            }
-
-            // 2. شريط تبويبات المواسم
-            if (seasons.isNotEmpty()) {
-                item(key = "series_seasons_tabs") {
-                    LazyRow(
-                        state = seasonsRowState,
-                        modifier = Modifier.fillMaxWidth().focusRestorer(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp),
-                    ) {
-                        itemsIndexed(seasons, key = { idx, s -> "season_${idx}_$s" }) { index, s ->
-                            SeasonPillTab(
-                                label = Ar.season(s),
-                                selected = index == selectedSeasonIndex,
-                                screenKey = screenKey,
-                                focusKey = "season_tab_$s",
-                                onClick = { selectedSeasonIndex = index },
+            // 1. البانر العلوي الثابت (~30% من الشاشة بدون نص القصة)
+            DetailFixedHeroBanner(
+                title = details.name,
+                posterUrl = activePoster,
+                backdropUrl = details.backdrop,
+                rating = cleanRating,
+                year = details.year,
+                duration = durationLabel,
+                genre = details.genre,
+                quality = com.saydlawy.sahab.ui.components.qualityOf(details.name),
+                modifier = Modifier.height(bannerHeight),
+            ) {
+                if (queue.isNotEmpty()) {
+                    val resumeItem = queue.getOrNull(resumeIndex)
+                    DetailPillButton(
+                        text = if (resumeItem != null) Ar.resumeEpisode else Ar.playFirst,
+                        icon = Ic.Play,
+                        primary = true,
+                        screenKey = screenKey,
+                        focusKey = "series_play_btn",
+                        isDefaultEntry = true,
+                        onClick = {
+                            onPlay(
+                                PlayRequest(
+                                    items = queue,
+                                    startIndex = resumeIndex.coerceAtLeast(0),
+                                    fromStart = false,
+                                    initialPositionMs = if (resumeItem != null) resumePosMs else -1L,
+                                ),
                             )
-                        }
-                    }
+                        },
+                    )
+                }
+                DetailPillButton(
+                    text = if (isFavorite) "في قائمتي" else "+ قائمتي",
+                    icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
+                    primary = false,
+                    screenKey = screenKey,
+                    focusKey = "series_fav_btn",
+                    onClick = onToggleFavorite,
+                )
+                DetailCircleIconButton(
+                    icon = Ic.Refresh,
+                    description = Ar.refreshData,
+                    active = refreshingMetadata,
+                    screenKey = screenKey,
+                    focusKey = "series_refresh_btn",
+                    onClick = onRefresh,
+                )
+                if (isAdmin) {
+                    DetailCircleIconButton(
+                        icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
+                        description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
+                        active = isAdminLocked,
+                        screenKey = screenKey,
+                        focusKey = "series_admin_edit_btn",
+                        onClick = onOpenAdminEdit,
+                    )
                 }
             }
 
-            // 3. سلايدر الحلقات الأفقي وبجانب كل حلقة رقم ضخم 1، 2، 3...
-            item(key = "series_episodes_slider") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DotTitle(
-                        text = if (season != null) "${Ar.season(season)}  •  ${visibleEpisodes.size} حلقة" else Ar.seriesSub,
-                        dot = Palette.Royal,
-                        fontSize = 16.sp,
-                    )
-
-                    if (visibleEpisodes.isEmpty()) {
-                        Text(Ar.noEpisodes, fontSize = 14.sp, color = Palette.TextDim)
-                    } else {
+            // 2. المحتوى القابل للتمرير أسفل البانر الثابت
+            LazyColumn(
+                state = feedState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .focusRestorer(),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // أ. بطاقة بوسترات المسلسل الزجاجية
+                if (posterList.size > 1) {
+                    item(key = "series_alt_posters") {
                         val density = LocalDensity.current
-                        val cardWidth = when (displayMode) {
-                            DisplayMode.TABLET_OR_TV -> 210.dp
-                            DisplayMode.PHONE_LANDSCAPE -> 185.dp
-                            DisplayMode.PHONE_PORTRAIT -> 175.dp
-                        }
-                        val cardHeight = when (displayMode) {
-                            DisplayMode.TABLET_OR_TV -> 118.dp
-                            DisplayMode.PHONE_LANDSCAPE -> 104.dp
-                            DisplayMode.PHONE_PORTRAIT -> 98.dp
-                        }
-                        val cardWidthPx = remember(density, cardWidth) { with(density) { cardWidth.roundToPx() } }
-                        val cardHeightPx = remember(density, cardHeight) { with(density) { cardHeight.roundToPx() } }
+                        val thumbWidth = 60.dp
+                        val thumbWpx = remember(density) { with(density) { thumbWidth.roundToPx() } }
+                        val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
 
-                        LazyRow(
-                            state = episodesRowState,
-                            modifier = Modifier.fillMaxWidth().focusRestorer(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 14.dp,
                         ) {
-                            itemsIndexed(
-                                items = visibleEpisodes,
-                                key = { index, ep -> "ep_${season ?: 0}_${index}_${ep.id}" },
-                            ) { index, episode ->
-                                val epNumber = if (episode.number > 0) episode.number else (index + 1)
-                                val focusKey = "ep_${season ?: 0}_${index}_${episode.id}"
-                                EpisodeNumberedSlideCard(
-                                    number = epNumber,
-                                    episode = episode,
-                                    coverFallback = details.cover,
-                                    saved = progress[episode.id],
-                                    cardWidth = cardWidth,
-                                    cardHeight = cardHeight,
-                                    targetWidthPx = cardWidthPx,
-                                    targetHeightPx = cardHeightPx,
-                                    screenKey = screenKey,
-                                    focusKey = focusKey,
-                                    onClick = {
-                                        focusNav.markNavigateFrom(screenKey, focusKey)
-                                        val globalIndex = details.episodes.indexOfFirst { it.id == episode.id }
-                                        if (globalIndex >= 0) {
-                                            onPlay(PlayRequest(queue, globalIndex))
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DotTitle("بوسترات المسلسل", Palette.Royal, fontSize = 15.sp)
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 2.dp),
+                                ) {
+                                    itemsIndexed(posterList.take(10), key = { idx, url -> "${url}_$idx" }) { idx, url ->
+                                        val selected = idx == selectedPosterIndex
+                                        val thumbShape = RoundedCornerShape(10.dp)
+                                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                        val focused by interaction.collectIsFocusedAsState()
+                                        Box(
+                                            modifier = Modifier
+                                                .width(thumbWidth)
+                                                .aspectRatio(2f / 3f)
+                                                .clip(thumbShape)
+                                                .border(
+                                                    width = if (focused) 2.5.dp else if (selected) 2.dp else 1.dp,
+                                                    color = when {
+                                                        focused -> Palette.FocusCyan
+                                                        selected -> Color.White
+                                                        else -> Palette.GlassBorder
+                                                    },
+                                                    shape = thumbShape,
+                                                )
+                                                .clickable(interactionSource = interaction, indication = null) { selectedPosterIndex = idx },
+                                        ) {
+                                            com.saydlawy.sahab.ui.components.RemoteImage(
+                                                url = url,
+                                                fallbackText = details.name,
+                                                alignment = Alignment.TopCenter,
+                                                targetWidthPx = thumbWpx,
+                                                targetHeightPx = thumbHpx,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
                                         }
-                                    },
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ب. شريط تبويبات المواسم
+                if (seasons.isNotEmpty()) {
+                    item(key = "series_seasons_tabs") {
+                        LazyRow(
+                            state = seasonsRowState,
+                            modifier = Modifier.fillMaxWidth().focusRestorer(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                        ) {
+                            itemsIndexed(seasons, key = { idx, s -> "season_${idx}_$s" }) { index, s ->
+                                SeasonPillTab(
+                                    label = Ar.season(s),
+                                    selected = index == selectedSeasonIndex,
+                                    screenKey = screenKey,
+                                    focusKey = "season_tab_$s",
+                                    onClick = { selectedSeasonIndex = index },
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // 4. قسم القصة وطاقم التمثيل وتوليد القصة بالذكاء الاصطناعي
-            item(key = "series_story_and_cast") {
-                val themeCustomization = LocalThemeCustomization.current
-                if (themeCustomization.isVisible("details_metadata")) {
+                // ج. سلايدر الحلقات الأفقي
+                item(key = "series_episodes_slider") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DotTitle(
+                            text = if (season != null) "${Ar.season(season)}  •  ${visibleEpisodes.size} حلقة" else Ar.seriesSub,
+                            dot = Palette.Royal,
+                            fontSize = 16.sp,
+                        )
+
+                        if (visibleEpisodes.isEmpty()) {
+                            Text(Ar.noEpisodes, fontSize = 14.sp, color = Palette.TextDim)
+                        } else {
+                            val density = LocalDensity.current
+                            val cardWidth = when (displayMode) {
+                                DisplayMode.TABLET_OR_TV -> 210.dp
+                                DisplayMode.PHONE_LANDSCAPE -> 185.dp
+                                DisplayMode.PHONE_PORTRAIT -> 175.dp
+                            }
+                            val cardHeight = when (displayMode) {
+                                DisplayMode.TABLET_OR_TV -> 118.dp
+                                DisplayMode.PHONE_LANDSCAPE -> 104.dp
+                                DisplayMode.PHONE_PORTRAIT -> 98.dp
+                            }
+                            val cardWidthPx = remember(density, cardWidth) { with(density) { cardWidth.roundToPx() } }
+                            val cardHeightPx = remember(density, cardHeight) { with(density) { cardHeight.roundToPx() } }
+
+                            LazyRow(
+                                state = episodesRowState,
+                                modifier = Modifier.fillMaxWidth().focusRestorer(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = visibleEpisodes,
+                                    key = { index, ep -> "ep_${season ?: 0}_${index}_${ep.id}" },
+                                ) { index, episode ->
+                                    val epNumber = if (episode.number > 0) episode.number else (index + 1)
+                                    val focusKey = "ep_${season ?: 0}_${index}_${episode.id}"
+                                    EpisodeNumberedSlideCard(
+                                        number = epNumber,
+                                        episode = episode,
+                                        coverFallback = details.cover,
+                                        saved = progress[episode.id],
+                                        cardWidth = cardWidth,
+                                        cardHeight = cardHeight,
+                                        targetWidthPx = cardWidthPx,
+                                        targetHeightPx = cardHeightPx,
+                                        screenKey = screenKey,
+                                        focusKey = focusKey,
+                                        onClick = {
+                                            focusNav.markNavigateFrom(screenKey, focusKey)
+                                            val globalIndex = details.episodes.indexOfFirst { it.id == episode.id }
+                                            if (globalIndex >= 0) {
+                                                onPlay(PlayRequest(queue, globalIndex))
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // د. بطاقة القصة + زر الترجمة / التوليد بالذكاء الاصطناعي
+                item(key = "series_plot_card") {
                     GlassPanel(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         padding = 16.dp,
                     ) {
-                        if (details.plot.isBlank()) {
-                            AiStoryPlotSection(
-                                plot = "",
-                                emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
-                                aiState = aiState,
-                                onGenerateStory = onGenerateStory,
-                                plotFontSizeSp = 13,
-                                plotLineHeightSp = 21,
-                            )
+                        AiStoryPlotSection(
+                            plot = details.plot,
+                            emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
+                            aiState = aiState,
+                            onGenerateStory = onGenerateStory,
+                            onTranslatePlot = onTranslatePlot,
+                            plotFontSizeSp = 14,
+                            plotLineHeightSp = 23,
+                        )
+                    }
+                }
+
+                // هـ. بطاقة الممثلين بصورهم
+                if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
+                    item(key = "series_cast_card") {
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 16.dp,
+                        ) {
+                            if (details.castMembers.isNotEmpty()) {
+                                CastMembersRow(members = details.castMembers)
+                            } else {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text(
+                                        text = Ar.cast,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Palette.Glow,
+                                        modifier = Modifier.width(84.dp),
+                                    )
+                                    Text(
+                                        text = details.cast,
+                                        fontSize = 13.sp,
+                                        color = Palette.Text,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
-                        if (details.castMembers.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-                            CastMembersRow(members = details.castMembers)
-                        } else if (details.cast.isNotBlank()) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(
-                                    text = Ar.cast,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Palette.Glow,
-                                    modifier = Modifier.width(84.dp),
-                                )
-                                Text(
-                                    text = details.cast,
-                                    fontSize = 13.sp,
-                                    color = Palette.Text,
-                                    modifier = Modifier.weight(1f),
-                                )
+                    }
+                }
+
+                // و. بطاقة بيانات المسلسل من TMDB
+                val hasMeta = details.genre.isNotBlank() || details.year.isNotBlank() ||
+                    seasons.isNotEmpty() || details.episodes.isNotEmpty() || cleanRating.isNotBlank()
+                if (hasMeta) {
+                    item(key = "series_tmdb_meta_card") {
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 16.dp,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DotTitle("معلومات المسلسل", Palette.FocusCyan, fontSize = 15.sp)
+                                if (details.genre.isNotBlank()) SeriesMetaRow("التصنيف", details.genre)
+                                if (details.year.isNotBlank()) SeriesMetaRow("سنة الإصدار", details.year)
+                                if (seasons.isNotEmpty()) SeriesMetaRow("المواسم", "${seasons.size}")
+                                if (details.episodes.isNotEmpty()) SeriesMetaRow("الحلقات", "${details.episodes.size}")
+                                if (cleanRating.isNotBlank()) SeriesMetaRow("التقييم", "★ $cleanRating")
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SeriesMetaRow(label: String, value: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Palette.Glow,
+            modifier = Modifier.width(90.dp),
+        )
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            color = Palette.Text,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

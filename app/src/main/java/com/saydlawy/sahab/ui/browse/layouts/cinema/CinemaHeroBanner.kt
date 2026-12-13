@@ -78,9 +78,9 @@ internal fun CinemaHeroBanner(
         val isCompact = maxWidth < 430.dp
         val posterWidth = maxHeight * (2f / 3f)
         val posterRatio = (posterWidth / maxWidth).coerceIn(0.18f, 0.38f)
-        val clearStop = (posterRatio * 0.65f).coerceIn(0.10f, 0.26f)
-        val blendStop = posterRatio.coerceIn(0.20f, 0.42f)
-        val darkStop = (posterRatio + 0.14f).coerceIn(0.34f, 0.60f)
+        val clearStop = (posterRatio * 0.45f).coerceIn(0.08f, 0.22f)
+        val blendStop = (posterRatio * 0.92f).coerceIn(0.18f, 0.40f)
+        val darkStop = (posterRatio + 0.18f).coerceIn(0.36f, 0.64f)
 
         // 1. خلفية مموّهة بألوان البوستر لدمج بصري ناعم
         RemoteImage(
@@ -168,12 +168,16 @@ internal fun CinemaHeroBanner(
                 genrePills.take(if (isCompact) 1 else 2).forEach { GlassPill(text = it) }
             }
 
-            // العنوان والوصف باتجاه تلقائي حسب لغة القصة
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // العنوان والوصف باتجاه تلقائي حسب لغة القصة (weight يمنع ضغط الأزرار السفلية)
+            val plotMaxLines = if (maxHeight < 215.dp) 2 else 3
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = poster.name,
                     color = Color.White,
-                    fontSize = if (isCompact) 19.sp else 23.sp,
+                    fontSize = if (isCompact) 18.sp else 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -184,12 +188,12 @@ internal fun CinemaHeroBanner(
                         Text(
                             text = plot,
                             color = Color.White.copy(alpha = 0.80f),
-                            fontSize = if (isCompact) 11.5.sp else 12.5.sp,
-                            lineHeight = if (isCompact) 16.sp else 18.sp,
-                            maxLines = 3,
+                            fontSize = if (isCompact) 11.sp else 12.sp,
+                            lineHeight = if (isCompact) 15.sp else 16.5.sp,
+                            maxLines = plotMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = if (plotIsArabic) TextAlign.Right else TextAlign.Left,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
                         )
                     }
                 }

@@ -92,8 +92,9 @@ internal fun CinemaBrowseLayout(
     val focusedDetails by focusedDetailsFlow.collectAsStateWithLifecycle()
 
     val isHomeView = (state.selectedId == null || state.selectedId == ALL_CAT_ID) && state.query.isBlank()
-    val heroPool = remember(state.featuredHeroItems, state.categoryGroups, items) {
+    val heroPool = remember(isHomeView, state.selectedId, state.featuredHeroItems, state.categoryGroups, items) {
         when {
+            !isHomeView -> items.take(8)
             state.featuredHeroItems.isNotEmpty() -> state.featuredHeroItems
             state.categoryGroups.isNotEmpty() -> state.categoryGroups.first().posters.take(8)
             else -> items.take(8)

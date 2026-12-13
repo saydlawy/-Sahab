@@ -108,13 +108,7 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
     val details = state.data
     val displayMode = LocalDisplayMode.current
     val feedState = rememberRestorableLazyListState("movie_detail_feed_$id")
-    val showTopBar by remember(displayMode, feedState) {
-        derivedStateOf {
-            displayMode == DisplayMode.TABLET_OR_TV ||
-                !feedState.canScrollBackward ||
-                (feedState.firstVisibleItemIndex == 0 && feedState.firstVisibleItemScrollOffset < 28)
-        }
-    }
+    val showTopBar = true
 
     Box(Modifier.fillMaxSize().background(Palette.CinematicBg)) {
         Column(Modifier.fillMaxSize()) {
@@ -144,6 +138,7 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
                         aiState = aiState,
                         feedState = feedState,
                         onGenerateStory = { vm.generateAiStory() },
+                        onTranslatePlot = { vm.translatePlot() },
                         onToggleFavorite = { vm.toggleFavorite(details) },
                         onRefresh = { showTmdbPicker.value = true },
                         onOpenAdminEdit = {
@@ -200,6 +195,7 @@ private fun MovieNetflixContent(
     aiState: AiGenerationState,
     feedState: LazyListState,
     onGenerateStory: () -> Unit,
+    onTranslatePlot: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRefresh: () -> Unit,
     onOpenAdminEdit: () -> Unit,
@@ -207,152 +203,219 @@ private fun MovieNetflixContent(
 ) {
     val screenKey = remember(details.id) { "movie/${details.id}" }
     val displayMode = LocalDisplayMode.current
-    val isPortrait = displayMode == DisplayMode.PHONE_PORTRAIT
     val hPad = when (displayMode) {
-        DisplayMode.TABLET_OR_TV -> 28.dp
-        DisplayMode.PHONE_LANDSCAPE -> 18.dp
-        DisplayMode.PHONE_PORTRAIT -> 14.dp
+        DisplayMode.TABLET_OR_TV -> 24.dp
+        DisplayMode.PHONE_LANDSCAPE -> 16.dp
+        DisplayMode.PHONE_PORTRAIT -> 12.dp
     }
 
     val posterList = remember(details.id, details.posterUrls, details.image) {
-        (if (details.posterUrls.isNotEmpty()) details.posterUrls else listOf(details.image))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-    }
-    var selectedPosterIndex by remember(details.id, posterList) { mutableIntStateOf(0) }
-    val activePoster = posterList.getOrElse(selectedPosterIndex) { details.image }
-    val item = remember(details, activePoster) {
-        PlayItem(Kind.MOVIE, details.id, details.name, icon = activePoster, ext = details.ext)
-    }
-
-    val backdropAlpha by remember(feedState) {
-        derivedStateOf {
-            if (feedState.firstVisibleItemIndex > 0) 0f
-            else (1f - (feedState.firstVisibleItemScrollOffset / 280f)).coerceIn(0f, 1f)
+        buildList {
+            if (details.image.isNotBlank()) add(details.image)
+            details.posterUrls.forEach { if (it.isNotBlank() && it !in this) add(it) }
         }
     }
+    var selectedPosterIndex by remember(details.id) { mutableIntStateOf(0) }
+    val activePoster = posterList.getOrElse(selectedPosterIndex) { details.image }
+    val item = remember(details, activePoster) {
+        PlayItem(details.id, Kind.MOVIE, details.name, details.url, activePoster)
+    }
+    val cleanRating = RatingSanitizer.format(details.rating)
+    val resumeFraction = if (durationMs > 0 && resumeMs > 10_000) {
+        (resumeMs.toFloat() / durationMs).coerceIn(0f, 1f)
+    } else null
+    val canResume = resumeMs > 10_000
 
-    val showingSelectedGalleryImage = selectedPosterIndex > 0
-    val heroMedia = if (showingSelectedGalleryImage) activePoster else details.backdrop.ifBlank { activePoster }
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = hPad, vertical = 8.dp),
+    ) {
+        val bannerHeight = (maxHeight * 0.30f).coerceIn(175.dp, 240.dp)
 
-    Box(Modifier.fillMaxSize()) {
-        MovieHeroBackdrop(
-            backdropUrl = heroMedia,
-            fallbackPoster = activePoster,
-            trailerUrl = if (showingSelectedGalleryImage) "" else details.trailerUrl,
-            title = details.name,
-            scrollAlpha = backdropAlpha,
-        )
-
-        LazyColumn(
-            state = feedState,
-            modifier = Modifier.fillMaxSize().focusRestorer(),
-            contentPadding = PaddingValues(start = hPad, end = hPad, top = 8.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 1. بانر الفيلم والأزرار في أول الصفحة
-            item(key = "movie_hero_block") {
-                MovieHeroInfoBlock(
+            // 1. البانر العلوي الثابت (~30% من الشاشة بدون نص القصة)
+            DetailFixedHeroBanner(
+                title = details.name,
+                posterUrl = activePoster,
+                backdropUrl = details.backdrop,
+                rating = cleanRating,
+                year = details.year,
+                duration = details.duration,
+                genre = details.genre,
+                quality = qualityOf(details.name),
+                resumeFraction = resumeFraction,
+                modifier = Modifier.height(bannerHeight),
+            ) {
+                DetailPillButton(
+                    text = if (canResume) Ar.resumeFrom(formatDuration(resumeMs)) else Ar.play,
+                    icon = Ic.Play,
+                    primary = true,
                     screenKey = screenKey,
-                    details = details,
-                    resumeMs = resumeMs,
-                    durationMs = durationMs,
-                    isFavorite = isFavorite,
-                    refreshingMetadata = refreshingMetadata,
-                    isAdmin = isAdmin,
-                    isAdminLocked = isAdminLocked,
-                    item = item,
-                    onToggleFavorite = onToggleFavorite,
-                    onRefresh = onRefresh,
-                    onOpenAdminEdit = onOpenAdminEdit,
-                    onPlay = onPlay,
-                    modifier = Modifier
-                        .fillMaxWidth(if (isPortrait) 1f else 0.58f)
-                        .padding(top = if (isPortrait) 220.dp else 8.dp),
+                    focusKey = "movie_play_btn",
+                    isDefaultEntry = true,
+                    onClick = { onPlay(PlayRequest(listOf(item), 0, initialPositionMs = resumeMs)) },
                 )
+                if (canResume) {
+                    DetailPillButton(
+                        text = Ar.fromStart,
+                        icon = Ic.Refresh,
+                        primary = false,
+                        screenKey = screenKey,
+                        focusKey = "movie_from_start_btn",
+                        onClick = { onPlay(PlayRequest(listOf(item), 0, fromStart = true)) },
+                    )
+                }
+                DetailPillButton(
+                    text = if (isFavorite) "في قائمتي" else "+ قائمتي",
+                    icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
+                    primary = false,
+                    screenKey = screenKey,
+                    focusKey = "movie_fav_btn",
+                    onClick = onToggleFavorite,
+                )
+                DetailCircleIconButton(
+                    icon = Ic.Refresh,
+                    description = Ar.refreshData,
+                    active = refreshingMetadata,
+                    screenKey = screenKey,
+                    focusKey = "movie_refresh_btn",
+                    onClick = onRefresh,
+                )
+                if (isAdmin) {
+                    DetailCircleIconButton(
+                        icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
+                        description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
+                        active = isAdminLocked,
+                        screenKey = screenKey,
+                        focusKey = "movie_admin_edit_btn",
+                        onClick = onOpenAdminEdit,
+                    )
+                }
             }
 
-            // 2. شريط البوسترات البديلة (إن وُجدت)
-            if (posterList.size > 1) {
-                item(key = "movie_alt_posters") {
-                    val density = LocalDensity.current
-                    val thumbWidth = 56.dp
-                    val thumbWpx = remember(density) { with(density) { thumbWidth.roundToPx() } }
-                    val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
+            // 2. المحتوى القابل للتمرير أسفل البانر الثابت
+            LazyColumn(
+                state = feedState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .focusRestorer(),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // أ. بطاقة بوسترات الفيلم الزجاجية
+                if (posterList.size > 1) {
+                    item(key = "movie_alt_posters") {
+                        val density = LocalDensity.current
+                        val thumbWidth = 60.dp
+                        val thumbWpx = remember(density) { with(density) { thumbWidth.roundToPx() } }
+                        val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DotTitle("بوسترات الفيلم", Palette.Royal, fontSize = 15.sp)
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(horizontal = 2.dp),
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 14.dp,
                         ) {
-                            itemsIndexed(posterList.take(10), key = { idx, url -> "${url}_$idx" }) { idx, url ->
-                                val selected = idx == selectedPosterIndex
-                                val thumbShape = RoundedCornerShape(10.dp)
-                                val interaction = remember { MutableInteractionSource() }
-                                val focused by interaction.collectIsFocusedAsState()
-                                Box(
-                                    modifier = Modifier
-                                        .width(thumbWidth)
-                                        .aspectRatio(2f / 3f)
-                                        .clip(thumbShape)
-                                        .border(
-                                            width = if (focused) 2.5.dp else if (selected) 2.dp else 1.dp,
-                                            color = when {
-                                                focused -> Palette.FocusCyan
-                                                selected -> Color.White
-                                                else -> Palette.GlassBorder
-                                            },
-                                            shape = thumbShape,
-                                        )
-                                        .clickable(interactionSource = interaction, indication = null) { selectedPosterIndex = idx },
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                DotTitle("بوسترات الفيلم", Palette.Royal, fontSize = 15.sp)
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 2.dp),
                                 ) {
-                                    RemoteImage(
-                                        url = url,
-                                        fallbackText = details.name,
-                                        alignment = Alignment.TopCenter,
-                                        targetWidthPx = thumbWpx,
-                                        targetHeightPx = thumbHpx,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                    itemsIndexed(posterList.take(10), key = { idx, url -> "${url}_$idx" }) { idx, url ->
+                                        val selected = idx == selectedPosterIndex
+                                        val thumbShape = RoundedCornerShape(10.dp)
+                                        val interaction = remember { MutableInteractionSource() }
+                                        val focused by interaction.collectIsFocusedAsState()
+                                        Box(
+                                            modifier = Modifier
+                                                .width(thumbWidth)
+                                                .aspectRatio(2f / 3f)
+                                                .clip(thumbShape)
+                                                .border(
+                                                    width = if (focused) 2.5.dp else if (selected) 2.dp else 1.dp,
+                                                    color = when {
+                                                        focused -> Palette.FocusCyan
+                                                        selected -> Color.White
+                                                        else -> Palette.GlassBorder
+                                                    },
+                                                    shape = thumbShape,
+                                                )
+                                                .clickable(interactionSource = interaction, indication = null) { selectedPosterIndex = idx },
+                                        ) {
+                                            RemoteImage(
+                                                url = url,
+                                                fallbackText = details.name,
+                                                alignment = Alignment.TopCenter,
+                                                targetWidthPx = thumbWpx,
+                                                targetHeightPx = thumbHpx,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // 3. بطاقة القصة الكاملة والمخرج وطاقم التمثيل وتوليد القصة بالذكاء الاصطناعي
-            item(key = "movie_story_and_cast") {
-                val themeCustomization = LocalThemeCustomization.current
-                if (themeCustomization.isVisible("details_metadata")) {
+                // ب. بطاقة القصة + زر الترجمة / التوليد بالذكاء الاصطناعي
+                item(key = "movie_plot_card") {
                     GlassPanel(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         padding = 16.dp,
                     ) {
-                        if (details.plot.isBlank()) {
-                            AiStoryPlotSection(
-                                plot = "",
-                                emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
-                                aiState = aiState,
-                                onGenerateStory = onGenerateStory,
-                                plotFontSizeSp = 13,
-                                plotLineHeightSp = 21,
-                            )
+                        AiStoryPlotSection(
+                            plot = details.plot,
+                            emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
+                            aiState = aiState,
+                            onGenerateStory = onGenerateStory,
+                            onTranslatePlot = onTranslatePlot,
+                            plotFontSizeSp = 14,
+                            plotLineHeightSp = 23,
+                        )
+                    }
+                }
+
+                // ج. بطاقة الممثلين بصورهم
+                if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
+                    item(key = "movie_cast_card") {
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 16.dp,
+                        ) {
+                            if (details.castMembers.isNotEmpty()) {
+                                CastMembersRow(members = details.castMembers)
+                            } else {
+                                MovieDetailRow(Ar.cast, details.cast)
+                            }
                         }
-                        if (details.director.isNotBlank() || details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
-                            Spacer(Modifier.height(12.dp))
+                    }
+                }
+
+                // د. بطاقة الإخراج وباقي بيانات TMDB
+                val hasMeta = details.director.isNotBlank() || details.genre.isNotBlank() ||
+                    details.year.isNotBlank() || details.duration.isNotBlank() || cleanRating.isNotBlank()
+                if (hasMeta) {
+                    item(key = "movie_tmdb_meta_card") {
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            padding = 16.dp,
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (details.director.isNotBlank()) {
-                                    MovieDetailRow(Ar.director, details.director)
-                                }
-                                if (details.castMembers.isNotEmpty()) {
-                                    CastMembersRow(members = details.castMembers)
-                                } else if (details.cast.isNotBlank()) {
-                                    MovieDetailRow(Ar.cast, details.cast)
-                                }
+                                DotTitle("معلومات الفيلم", Palette.FocusCyan, fontSize = 15.sp)
+                                if (details.director.isNotBlank()) MovieDetailRow(Ar.director, details.director)
+                                if (details.genre.isNotBlank()) MovieDetailRow("التصنيف", details.genre)
+                                if (details.year.isNotBlank()) MovieDetailRow("سنة الإصدار", details.year)
+                                if (details.duration.isNotBlank()) MovieDetailRow("المدة", details.duration)
+                                if (cleanRating.isNotBlank()) MovieDetailRow("التقييم", "★ $cleanRating")
                             }
                         }
                     }
