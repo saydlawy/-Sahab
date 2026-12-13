@@ -150,17 +150,17 @@ internal fun DetailFullScreenBackdrop(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha((scrollAlpha * 0.85f).coerceIn(0f, 0.85f)),
+                    .alpha(scrollAlpha.coerceIn(0.35f, 1.0f)),
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Palette.CinematicBg.copy(alpha = 0.15f),
-                            0.45f to Palette.CinematicBg.copy(alpha = 0.42f),
-                            0.78f to Palette.CinematicBg.copy(alpha = 0.85f),
-                            1.0f to Palette.CinematicBg,
+                            0.0f to Palette.CinematicBg.copy(alpha = 0.06f),
+                            0.50f to Palette.CinematicBg.copy(alpha = 0.22f),
+                            0.82f to Palette.CinematicBg.copy(alpha = 0.68f),
+                            1.0f to Palette.CinematicBg.copy(alpha = 0.94f),
                         ),
                     ),
             )
@@ -169,9 +169,9 @@ internal fun DetailFullScreenBackdrop(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            0.0f to Palette.CinematicBg.copy(alpha = 0.12f),
-                            0.55f to Palette.CinematicBg.copy(alpha = 0.45f),
-                            1.0f to Palette.CinematicBg.copy(alpha = 0.78f),
+                            0.0f to Color.Transparent,
+                            0.55f to Palette.CinematicBg.copy(alpha = 0.22f),
+                            1.0f to Palette.CinematicBg.copy(alpha = 0.52f),
                         ),
                     ),
             )
@@ -460,5 +460,23 @@ internal fun DetailSuggestedRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun DetailGlassCard(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    padding: Dp = 16.dp,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Palette.CinematicBg.copy(alpha = 0.48f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .padding(padding),
+    ) {
+        content()
     }
 }

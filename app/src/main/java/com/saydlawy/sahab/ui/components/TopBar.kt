@@ -251,7 +251,7 @@ fun SahabTopBar(
         current == Routes.INSTANT_WATCH
     val effectiveBack = if (isMainTab) null else onBack
 
-    Box(modifier.fillMaxWidth().statusBarsPadding()) {
+    Box(modifier.fillMaxWidth()) {
         when (displayMode) {
             DisplayMode.TABLET_OR_TV, DisplayMode.PHONE_LANDSCAPE -> {
                 val compact = displayMode == DisplayMode.PHONE_LANDSCAPE
