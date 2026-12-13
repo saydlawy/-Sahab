@@ -219,20 +219,7 @@ fun BrowseScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        val showTopBar by remember(displayMode, gridState, netflixFeedState, layoutStyle) {
-            derivedStateOf {
-                when {
-                    displayMode == DisplayMode.TABLET_OR_TV -> true
-                    layoutStyle == VodLayoutStyle.NETFLIX ->
-                        !netflixFeedState.canScrollBackward ||
-                            (netflixFeedState.firstVisibleItemIndex == 0 && netflixFeedState.firstVisibleItemScrollOffset < 28)
-                    layoutStyle == VodLayoutStyle.CLASSIC ->
-                        !gridState.canScrollBackward ||
-                            (gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset < 28)
-                    else -> true
-                }
-            }
-        }
+        val showTopBar = true
 
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
