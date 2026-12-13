@@ -112,15 +112,16 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
     val showTopBar = true
 
     Box(Modifier.fillMaxSize().background(Palette.CinematicBg)) {
-        Column(Modifier.fillMaxSize()) {
-            if (showTopBar) {
-                SahabTopBar(current = Routes.MOVIES, onBack = onBack)
+        when {
+            state.loading -> Column(Modifier.fillMaxSize()) {
+                if (showTopBar) SahabTopBar(current = Routes.MOVIES, onBack = onBack)
+                LoadingBox()
             }
-
-            when {
-                state.loading -> LoadingBox()
-                details == null -> MessageBox(state.error ?: Ar.errUnknown, actionLabel = Ar.retry, onAction = vm::load)
-                else -> {
+            details == null -> Column(Modifier.fillMaxSize()) {
+                if (showTopBar) SahabTopBar(current = Routes.MOVIES, onBack = onBack)
+                MessageBox(state.error ?: Ar.errUnknown, actionLabel = Ar.retry, onAction = vm::load)
+            }
+            else -> {
                     val isFavorite = favorites.isFav(activeAccountId, Kind.MOVIE, details.id)
                     val resume = recents.firstOrNull { it.kind == Kind.MOVIE && it.id == details.id }
                     val resumeMs = resume?.positionMs ?: 0L
@@ -148,6 +149,7 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
                         },
                         suggestedItems = suggestedItems,
                         onOpenMovie = onOpenMovie,
+                        topBar = { if (showTopBar) SahabTopBar(current = Routes.MOVIES, onBack = onBack) },
                         onPlay = onPlay,
                     )
                     if (showTmdbPicker.value) {
@@ -182,7 +184,6 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
                     }
                 }
             }
-        }
     }
 }
 
@@ -204,6 +205,7 @@ private fun MovieNetflixContent(
     onOpenAdminEdit: () -> Unit,
     suggestedItems: List<com.saydlawy.sahab.data.Poster>,
     onOpenMovie: (String) -> Unit,
+    topBar: @Composable () -> Unit = {},
     onPlay: (PlayRequest) -> Unit,
 ) {
     val screenKey = remember(details.id) { "movie/${details.id}" }
@@ -228,8 +230,8 @@ private fun MovieNetflixContent(
 
     val backdropAlpha by remember(feedState) {
         derivedStateOf {
-            if (feedState.firstVisibleItemIndex > 0) 0f
-            else (1f - (feedState.firstVisibleItemScrollOffset / 260f)).coerceIn(0f, 1f)
+            if (feedState.firstVisibleItemIndex > 0) 0.40f
+            else (1f - (feedState.firstVisibleItemScrollOffset / 480f)).coerceIn(0.40f, 1f)
         }
     }
     val showStickyBar by remember(feedState) {
@@ -307,6 +309,7 @@ private fun MovieNetflixContent(
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
+            topBar()
             // الشريط المنكمش الثابت عند التمرير (يختفي البوستر والخلفية ويبقى الاسم + الشارات + الأزرار)
             androidx.compose.animation.AnimatedVisibility(visible = showStickyBar && spec.deviceClass == DetailDeviceClass.PHONE_PORTRAIT) {
                 DetailStickyCompactBar(
@@ -360,7 +363,7 @@ private fun MovieNetflixContent(
                         val thumbWpx = remember(density) { with(density) { thumbWidth.roundToPx() } }
                         val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
 
-                        GlassPanel(
+                        DetailGlassCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             padding = 14.dp,
@@ -415,7 +418,7 @@ private fun MovieNetflixContent(
 
                     val primaryColumn: @Composable (Modifier) -> Unit = { mod ->
                         Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassPanel(
+                            DetailGlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 padding = 16.dp,
@@ -432,7 +435,7 @@ private fun MovieNetflixContent(
                             }
 
                             if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
-                                GlassPanel(
+                                DetailGlassCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(16.dp),
                                     padding = 16.dp,
@@ -446,7 +449,7 @@ private fun MovieNetflixContent(
                             }
 
                             if (details.director.isNotBlank()) {
-                                GlassPanel(
+                                DetailGlassCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(16.dp),
                                     padding = 16.dp,
@@ -459,7 +462,7 @@ private fun MovieNetflixContent(
 
                     val imdbMetaCard: @Composable (Modifier) -> Unit = { mod ->
                         if (hasMeta) {
-                            GlassPanel(
+                            DetailGlassCard(
                                 modifier = mod,
                                 shape = RoundedCornerShape(16.dp),
                                 padding = 16.dp,

@@ -128,15 +128,16 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
     val showTopBar = true
 
     Box(Modifier.fillMaxSize().background(Palette.CinematicBg)) {
-        Column(Modifier.fillMaxSize()) {
-            if (showTopBar) {
-                SahabTopBar(current = Routes.SERIES, onBack = onBack)
+        when {
+            state.loading -> Column(Modifier.fillMaxSize()) {
+                if (showTopBar) SahabTopBar(current = Routes.SERIES, onBack = onBack)
+                LoadingBox()
             }
-
-            when {
-                state.loading -> LoadingBox()
-                details == null -> MessageBox(state.error ?: Ar.errUnknown, actionLabel = Ar.retry, onAction = vm::load)
-                else -> {
+            details == null -> Column(Modifier.fillMaxSize()) {
+                if (showTopBar) SahabTopBar(current = Routes.SERIES, onBack = onBack)
+                MessageBox(state.error ?: Ar.errUnknown, actionLabel = Ar.retry, onAction = vm::load)
+            }
+            else -> {
                     val isFavorite = favorites.isFav(activeAccountId, Kind.SERIES, details.id)
                     val showTmdbPicker = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     val showAdminEditor = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -159,6 +160,7 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
                         },
                         suggestedItems = suggestedItems,
                         onOpenSeries = onOpenSeries,
+                        topBar = { if (showTopBar) SahabTopBar(current = Routes.SERIES, onBack = onBack) },
                         onPlay = onPlay,
                     )
                     if (showTmdbPicker.value) {
@@ -193,7 +195,6 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
                     }
                 }
             }
-        }
     }
 }
 
@@ -224,6 +225,7 @@ private fun SeriesNetflixContent(
     onOpenAdminEdit: () -> Unit,
     suggestedItems: List<com.saydlawy.sahab.data.Poster>,
     onOpenSeries: (String) -> Unit,
+    topBar: @Composable () -> Unit = {},
     onPlay: (PlayRequest) -> Unit,
 ) {
     val focusNav = LocalFocusNavigation.current
@@ -268,8 +270,8 @@ private fun SeriesNetflixContent(
 
     val backdropAlpha by remember(feedState) {
         derivedStateOf {
-            if (feedState.firstVisibleItemIndex > 0) 0f
-            else (1f - (feedState.firstVisibleItemScrollOffset / 260f)).coerceIn(0f, 1f)
+            if (feedState.firstVisibleItemIndex > 0) 0.40f
+            else (1f - (feedState.firstVisibleItemScrollOffset / 480f)).coerceIn(0.40f, 1f)
         }
     }
     val showStickyBar by remember(feedState) {
@@ -349,6 +351,7 @@ private fun SeriesNetflixContent(
         }
 
         Column(modifier = Modifier.fillMaxSize()) {
+            topBar()
             // الشريط المنكمش الثابت عند التمرير
             androidx.compose.animation.AnimatedVisibility(visible = showStickyBar && spec.deviceClass == DetailDeviceClass.PHONE_PORTRAIT) {
                 DetailStickyCompactBar(
@@ -401,7 +404,7 @@ private fun SeriesNetflixContent(
                         val thumbWpx = remember(density) { with(density) { thumbWidth.roundToPx() } }
                         val thumbHpx = remember(thumbWpx) { (thumbWpx * 3) / 2 }
 
-                        GlassPanel(
+                        DetailGlassCard(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             padding = 14.dp,
@@ -541,7 +544,7 @@ private fun SeriesNetflixContent(
 
                     val primaryColumn: @Composable (Modifier) -> Unit = { mod ->
                         Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlassPanel(
+                            DetailGlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 padding = 16.dp,
@@ -558,7 +561,7 @@ private fun SeriesNetflixContent(
                             }
 
                             if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
-                                GlassPanel(
+                                DetailGlassCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(16.dp),
                                     padding = 16.dp,
@@ -575,7 +578,7 @@ private fun SeriesNetflixContent(
 
                     val imdbMetaCard: @Composable (Modifier) -> Unit = { mod ->
                         if (hasMeta) {
-                            GlassPanel(
+                            DetailGlassCard(
                                 modifier = mod,
                                 shape = RoundedCornerShape(16.dp),
                                 padding = 16.dp,
