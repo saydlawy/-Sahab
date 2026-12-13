@@ -31,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.saydlawy.sahab.ui.components.ProgressBar
+import com.saydlawy.sahab.ui.components.ProgressLine
 import com.saydlawy.sahab.ui.components.RemoteImage
 import com.saydlawy.sahab.ui.theme.Palette
 
@@ -159,7 +159,7 @@ internal fun DetailFixedHeroBanner(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (resumeFraction != null && resumeFraction > 0.01f) {
-                    ProgressBar(
+                    ProgressLine(
                         fraction = resumeFraction.coerceIn(0f, 1f),
                         modifier = Modifier
                             .fillMaxWidth(0.7f)

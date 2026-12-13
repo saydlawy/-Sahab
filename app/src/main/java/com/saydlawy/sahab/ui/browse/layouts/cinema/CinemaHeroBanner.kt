@@ -76,6 +76,7 @@ internal fun CinemaHeroBanner(
             .clickable(onClick = onOpen),
     ) {
         val isCompact = maxWidth < 430.dp
+        val plotMaxLines = if (maxHeight < 215.dp) 2 else 3
         val posterWidth = maxHeight * (2f / 3f)
         val posterRatio = (posterWidth / maxWidth).coerceIn(0.18f, 0.38f)
         val clearStop = (posterRatio * 0.45f).coerceIn(0.08f, 0.22f)
@@ -169,7 +170,6 @@ internal fun CinemaHeroBanner(
             }
 
             // العنوان والوصف باتجاه تلقائي حسب لغة القصة (weight يمنع ضغط الأزرار السفلية)
-            val plotMaxLines = if (maxHeight < 215.dp) 2 else 3
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.Center,

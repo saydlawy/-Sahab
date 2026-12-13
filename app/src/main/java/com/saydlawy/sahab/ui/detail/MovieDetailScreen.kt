@@ -218,7 +218,7 @@ private fun MovieNetflixContent(
     var selectedPosterIndex by remember(details.id) { mutableIntStateOf(0) }
     val activePoster = posterList.getOrElse(selectedPosterIndex) { details.image }
     val item = remember(details, activePoster) {
-        PlayItem(details.id, Kind.MOVIE, details.name, details.url, activePoster)
+        PlayItem(Kind.MOVIE, details.id, details.name, icon = activePoster, ext = details.ext)
     }
     val cleanRating = RatingSanitizer.format(details.rating)
     val resumeFraction = if (durationMs > 0 && resumeMs > 10_000) {
