@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.saydlawy.sahab.AppContainer
 import com.saydlawy.sahab.data.FavItem
 import com.saydlawy.sahab.data.Kind
+import com.saydlawy.sahab.data.Poster
 import com.saydlawy.sahab.data.Episode
 import com.saydlawy.sahab.data.SeriesDetails
 import com.saydlawy.sahab.data.catalog.CatalogMovieEntity
@@ -27,6 +28,24 @@ class SeriesDetailViewModel(private val container: AppContainer, private val id:
 
     private val _state = MutableStateFlow(DetailUiState<SeriesDetails>())
     val state = _state.asStateFlow()
+    private val _suggestedItems = MutableStateFlow<List<Poster>>(emptyList())
+    val suggestedItems = _suggestedItems.asStateFlow()
+
+    private fun loadSuggestedFromSameCategory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val all = container.repo.seriesList(null)
+                val current = all.firstOrNull { it.id == id } ?: return@runCatching
+                val catId = current.categoryId.ifBlank { current.categoryIds.firstOrNull().orEmpty() }
+                if (catId.isBlank()) return@runCatching
+                val sameCat = all.filter { it.id != id && it.belongsToCategory(catId) }.take(16)
+                if (sameCat.isNotEmpty()) {
+                    _suggestedItems.value = sameCat
+                }
+            }
+        }
+    }
+
 
     private val _refreshingMetadata = MutableStateFlow(false)
     val refreshingMetadata = _refreshingMetadata.asStateFlow()
@@ -41,6 +60,7 @@ class SeriesDetailViewModel(private val container: AppContainer, private val id:
     val adminSaveMessage = _adminSaveMessage.asStateFlow()
 
     init {
+        loadSuggestedFromSameCategory()
         load()
     }
 

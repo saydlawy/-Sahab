@@ -97,10 +97,11 @@ import com.saydlawy.sahab.util.userMessage
 private val NetflixMatchGreen = Color(0xFF46D369)
 
 @Composable
-fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> Unit) {
+fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> Unit, onOpenSeries: (String) -> Unit = {}) {
     val vm = appViewModel(key = "series_$id") { SeriesDetailViewModel(it, id) }
     val state by vm.state.collectAsStateWithLifecycle()
     val aiState by vm.aiState.collectAsStateWithLifecycle()
+    val suggestedItems by vm.suggestedItems.collectAsStateWithLifecycle()
     val refreshingMetadata by vm.refreshingMetadata.collectAsStateWithLifecycle()
     val isAdminLocked by vm.isAdminLocked.collectAsStateWithLifecycle()
     val availableGenres by vm.availableGenres.collectAsStateWithLifecycle()
@@ -156,6 +157,8 @@ fun SeriesDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> 
                             vm.loadAvailableGenres()
                             showAdminEditor.value = true
                         },
+                        suggestedItems = suggestedItems,
+                        onOpenSeries = onOpenSeries,
                         onPlay = onPlay,
                     )
                     if (showTmdbPicker.value) {
@@ -219,16 +222,13 @@ private fun SeriesNetflixContent(
     onToggleFavorite: () -> Unit,
     onRefresh: () -> Unit,
     onOpenAdminEdit: () -> Unit,
+    suggestedItems: List<com.saydlawy.sahab.data.Poster>,
+    onOpenSeries: (String) -> Unit,
     onPlay: (PlayRequest) -> Unit,
 ) {
     val focusNav = LocalFocusNavigation.current
     val screenKey = remember(details.id) { "series/${details.id}" }
     val displayMode = LocalDisplayMode.current
-    val hPad = when (displayMode) {
-        DisplayMode.TABLET_OR_TV -> 24.dp
-        DisplayMode.PHONE_LANDSCAPE -> 16.dp
-        DisplayMode.PHONE_PORTRAIT -> 12.dp
-    }
 
     val posterList = remember(details.id, details.posterUrls, details.cover) {
         buildList {
@@ -266,50 +266,59 @@ private fun SeriesNetflixContent(
     val cleanRating = com.saydlawy.sahab.util.RatingSanitizer.format(details.rating)
     val durationLabel = if (details.episodes.isNotEmpty()) "${details.episodes.size} حلقة" else ""
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = hPad, vertical = 8.dp),
-    ) {
-        val bannerHeight = (maxHeight * 0.30f).coerceIn(175.dp, 240.dp)
+    val backdropAlpha by remember(feedState) {
+        derivedStateOf {
+            if (feedState.firstVisibleItemIndex > 0) 0f
+            else (1f - (feedState.firstVisibleItemScrollOffset / 260f)).coerceIn(0f, 1f)
+        }
+    }
+    val showStickyBar by remember(feedState) {
+        derivedStateOf {
+            feedState.firstVisibleItemIndex > 0 || feedState.firstVisibleItemScrollOffset > 180
+        }
+    }
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 1. البانر العلوي الثابت (~30% من الشاشة بدون نص القصة)
-            DetailFixedHeroBanner(
-                title = details.name,
-                posterUrl = activePoster,
-                backdropUrl = details.backdrop,
-                rating = cleanRating,
-                year = details.year,
-                duration = durationLabel,
-                genre = details.genre,
-                quality = com.saydlawy.sahab.ui.components.qualityOf(details.name),
-                modifier = Modifier.height(bannerHeight),
-            ) {
-                if (queue.isNotEmpty()) {
-                    val resumeItem = queue.getOrNull(resumeIndex)
-                    DetailPillButton(
-                        text = if (resumeItem != null) Ar.resumeEpisode else Ar.playFirst,
-                        icon = Ic.Play,
-                        primary = true,
-                        screenKey = screenKey,
-                        focusKey = "series_play_btn",
-                        isDefaultEntry = true,
-                        onClick = {
-                            onPlay(
-                                PlayRequest(
-                                    items = queue,
-                                    startIndex = resumeIndex.coerceAtLeast(0),
-                                    fromStart = false,
-                                    initialPositionMs = if (resumeItem != null) resumePosMs else -1L,
-                                ),
-                            )
-                        },
-                    )
-                }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val spec = resolveDetailLayoutSpec(displayMode, maxWidth)
+
+        // 1. الخلفية الكاملة من TMDB فقط (تختفي بسلاسة عند التمرير)
+        DetailFullScreenBackdrop(
+            backdropUrl = details.backdrop,
+            scrollAlpha = backdropAlpha,
+        )
+
+        val renderActions: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { compact ->
+            if (queue.isNotEmpty()) {
+                val resumeItem = queue.getOrNull(resumeIndex)
+                DetailPillButton(
+                    text = if (compact) Ar.play else if (resumeItem != null) Ar.resumeEpisode else Ar.playFirst,
+                    icon = Ic.Play,
+                    primary = true,
+                    screenKey = screenKey,
+                    focusKey = if (compact) "series_sticky_play_btn" else "series_play_btn",
+                    isDefaultEntry = !compact,
+                    onClick = {
+                        onPlay(
+                            PlayRequest(
+                                items = queue,
+                                startIndex = resumeIndex.coerceAtLeast(0),
+                                fromStart = false,
+                                initialPositionMs = if (resumeItem != null) resumePosMs else -1L,
+                            ),
+                        )
+                    },
+                )
+            }
+            if (compact) {
+                DetailCircleIconButton(
+                    icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
+                    description = if (isFavorite) "في قائمتي" else "+ قائمتي",
+                    active = isFavorite,
+                    screenKey = screenKey,
+                    focusKey = "series_fav_icon_btn",
+                    onClick = onToggleFavorite,
+                )
+            } else {
                 DetailPillButton(
                     text = if (isFavorite) "في قائمتي" else "+ قائمتي",
                     icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
@@ -318,37 +327,73 @@ private fun SeriesNetflixContent(
                     focusKey = "series_fav_btn",
                     onClick = onToggleFavorite,
                 )
+            }
+            DetailCircleIconButton(
+                icon = Ic.Refresh,
+                description = Ar.refreshData,
+                active = refreshingMetadata,
+                screenKey = screenKey,
+                focusKey = if (compact) "series_sticky_refresh_btn" else "series_refresh_btn",
+                onClick = onRefresh,
+            )
+            if (isAdmin) {
                 DetailCircleIconButton(
-                    icon = Ic.Refresh,
-                    description = Ar.refreshData,
-                    active = refreshingMetadata,
+                    icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
+                    description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
+                    active = isAdminLocked,
                     screenKey = screenKey,
-                    focusKey = "series_refresh_btn",
-                    onClick = onRefresh,
+                    focusKey = if (compact) "series_sticky_admin_btn" else "series_admin_edit_btn",
+                    onClick = onOpenAdminEdit,
                 )
-                if (isAdmin) {
-                    DetailCircleIconButton(
-                        icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
-                        description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
-                        active = isAdminLocked,
-                        screenKey = screenKey,
-                        focusKey = "series_admin_edit_btn",
-                        onClick = onOpenAdminEdit,
-                    )
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // الشريط المنكمش الثابت عند التمرير
+            androidx.compose.animation.AnimatedVisibility(visible = showStickyBar) {
+                DetailStickyCompactBar(
+                    title = details.name,
+                    rating = cleanRating,
+                    year = details.year,
+                    quality = com.saydlawy.sahab.ui.components.qualityOf(details.name),
+                    spec = spec,
+                    modifier = Modifier.padding(horizontal = spec.horizontalPadding, vertical = 6.dp),
+                ) {
+                    renderActions(true)
                 }
             }
 
-            // 2. المحتوى القابل للتمرير أسفل البانر الثابت
             LazyColumn(
                 state = feedState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .focusRestorer(),
-                contentPadding = PaddingValues(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(
+                    start = spec.horizontalPadding,
+                    end = spec.horizontalPadding,
+                    top = 8.dp,
+                    bottom = 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // أ. بطاقة بوسترات المسلسل الزجاجية
+                // أ. البانر الرئيسي الموسّع
+                item(key = "series_hero_expanded") {
+                    DetailHeroExpanded(
+                        title = details.name,
+                        posterUrl = activePoster,
+                        rating = cleanRating,
+                        year = details.year,
+                        duration = durationLabel,
+                        genre = details.genre,
+                        quality = com.saydlawy.sahab.ui.components.qualityOf(details.name),
+                        spec = spec,
+                    ) {
+                        renderActions(spec.compactActions)
+                    }
+                }
+
+                // ب. بطاقة بوسترات المسلسل الزجاجية
                 if (posterList.size > 1) {
                     item(key = "series_alt_posters") {
                         val density = LocalDensity.current
@@ -404,7 +449,7 @@ private fun SeriesNetflixContent(
                     }
                 }
 
-                // ب. شريط تبويبات المواسم
+                // ج. شريط تبويبات المواسم
                 if (seasons.isNotEmpty()) {
                     item(key = "series_seasons_tabs") {
                         LazyRow(
@@ -426,7 +471,7 @@ private fun SeriesNetflixContent(
                     }
                 }
 
-                // ج. سلايدر الحلقات الأفقي
+                // د. سلايدر الحلقات الأفقي
                 item(key = "series_episodes_slider") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DotTitle(
@@ -489,75 +534,93 @@ private fun SeriesNetflixContent(
                     }
                 }
 
-                // د. بطاقة القصة + زر الترجمة / التوليد بالذكاء الاصطناعي
-                item(key = "series_plot_card") {
-                    GlassPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        padding = 16.dp,
-                    ) {
-                        AiStoryPlotSection(
-                            plot = details.plot,
-                            emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
-                            aiState = aiState,
-                            onGenerateStory = onGenerateStory,
-                            onTranslatePlot = onTranslatePlot,
-                            plotFontSizeSp = 14,
-                            plotLineHeightSp = 23,
-                        )
-                    }
-                }
+                // هـ. الانقسام 70% يمين (القصة + الممثلين) / 30% يسار (بيانات IMDb)
+                item(key = "series_main_split") {
+                    val hasMeta = details.genre.isNotBlank() || details.year.isNotBlank() ||
+                        seasons.isNotEmpty() || details.episodes.isNotEmpty() || cleanRating.isNotBlank()
 
-                // هـ. بطاقة الممثلين بصورهم
-                if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
-                    item(key = "series_cast_card") {
-                        GlassPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            padding = 16.dp,
-                        ) {
-                            if (details.castMembers.isNotEmpty()) {
-                                CastMembersRow(members = details.castMembers)
-                            } else {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text(
-                                        text = Ar.cast,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Palette.Glow,
-                                        modifier = Modifier.width(84.dp),
-                                    )
-                                    Text(
-                                        text = details.cast,
-                                        fontSize = 13.sp,
-                                        color = Palette.Text,
-                                        modifier = Modifier.weight(1f),
-                                    )
+                    val primaryColumn: @Composable (Modifier) -> Unit = { mod ->
+                        Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                padding = 16.dp,
+                            ) {
+                                AiStoryPlotSection(
+                                    plot = details.plot,
+                                    emptyLabel = "لا توجد قصة متاحة لهذا المسلسل.",
+                                    aiState = aiState,
+                                    onGenerateStory = onGenerateStory,
+                                    onTranslatePlot = onTranslatePlot,
+                                    plotFontSizeSp = 14,
+                                    plotLineHeightSp = 23,
+                                )
+                            }
+
+                            if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
+                                GlassPanel(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    padding = 16.dp,
+                                ) {
+                                    if (details.castMembers.isNotEmpty()) {
+                                        CastMembersRow(members = details.castMembers)
+                                    } else {
+                                        SeriesMetaRow(Ar.cast, details.cast)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // و. بطاقة بيانات المسلسل من TMDB
-                val hasMeta = details.genre.isNotBlank() || details.year.isNotBlank() ||
-                    seasons.isNotEmpty() || details.episodes.isNotEmpty() || cleanRating.isNotBlank()
-                if (hasMeta) {
-                    item(key = "series_tmdb_meta_card") {
-                        GlassPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            padding = 16.dp,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                DotTitle("معلومات المسلسل", Palette.FocusCyan, fontSize = 15.sp)
-                                if (details.genre.isNotBlank()) SeriesMetaRow("التصنيف", details.genre)
-                                if (details.year.isNotBlank()) SeriesMetaRow("سنة الإصدار", details.year)
-                                if (seasons.isNotEmpty()) SeriesMetaRow("المواسم", "${seasons.size}")
-                                if (details.episodes.isNotEmpty()) SeriesMetaRow("الحلقات", "${details.episodes.size}")
-                                if (cleanRating.isNotBlank()) SeriesMetaRow("التقييم", "★ $cleanRating")
+                    val imdbMetaCard: @Composable (Modifier) -> Unit = { mod ->
+                        if (hasMeta) {
+                            GlassPanel(
+                                modifier = mod,
+                                shape = RoundedCornerShape(16.dp),
+                                padding = 16.dp,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    DotTitle("بيانات IMDb", Palette.Gold, fontSize = 15.sp)
+                                    if (cleanRating.isNotBlank()) SeriesMetaRow("التقييم", "★ $cleanRating")
+                                    if (details.year.isNotBlank()) SeriesMetaRow("السنة", details.year)
+                                    if (seasons.isNotEmpty()) SeriesMetaRow("المواسم", "${seasons.size}")
+                                    if (details.episodes.isNotEmpty()) SeriesMetaRow("الحلقات", "${details.episodes.size}")
+                                    if (details.genre.isNotBlank()) SeriesMetaRow("التصنيف", details.genre)
+                                }
                             }
                         }
+                    }
+
+                    if (spec.useTwoColumns && hasMeta) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            primaryColumn(Modifier.weight(0.70f))
+                            imdbMetaCard(Modifier.weight(0.30f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            primaryColumn(Modifier.fillMaxWidth())
+                            imdbMetaCard(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+
+                // و. صف واحد: مسلسلات مقترحة من نفس تصنيف الاشتراك
+                if (suggestedItems.isNotEmpty()) {
+                    item(key = "series_suggested_row") {
+                        DetailSuggestedRow(
+                            title = "مسلسلات مقترحة",
+                            items = suggestedItems,
+                            cardWidth = spec.suggestedCardWidth,
+                            onSelect = { poster -> onOpenSeries(poster.id) },
+                        )
                     }
                 }
             }

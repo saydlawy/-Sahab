@@ -445,6 +445,7 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                 id = entry.arguments?.getString("id").orEmpty(),
                 onBack = back,
                 onPlay = play,
+                onOpenMovie = { movieId -> nav.navigate(Routes.movie(movieId)) },
             )
         }
         composable(Routes.SERIES_PATTERN, arguments = idArgument) { entry ->
@@ -452,6 +453,7 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                 id = entry.arguments?.getString("id").orEmpty(),
                 onBack = back,
                 onPlay = play,
+                onOpenSeries = { seriesId -> nav.navigate(Routes.series(seriesId)) },
             )
         }
         composable(Routes.PLAYER) { PlayerScreen(container = container, onBack = back) }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.saydlawy.sahab.AppContainer
 import com.saydlawy.sahab.data.FavItem
 import com.saydlawy.sahab.data.Kind
+import com.saydlawy.sahab.data.Poster
 import com.saydlawy.sahab.data.MovieDetails
 import com.saydlawy.sahab.data.catalog.CatalogMovieEntity
 import com.saydlawy.sahab.data.catalog.buildCatalogSearchTitle
@@ -28,6 +29,24 @@ class MovieDetailViewModel(private val container: AppContainer, private val id: 
 
     private val _state = MutableStateFlow(DetailUiState<MovieDetails>())
     val state = _state.asStateFlow()
+    private val _suggestedItems = MutableStateFlow<List<Poster>>(emptyList())
+    val suggestedItems = _suggestedItems.asStateFlow()
+
+    private fun loadSuggestedFromSameCategory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val all = container.repo.movies(null)
+                val current = all.firstOrNull { it.id == id } ?: return@runCatching
+                val catId = current.categoryId.ifBlank { current.categoryIds.firstOrNull().orEmpty() }
+                if (catId.isBlank()) return@runCatching
+                val sameCat = all.filter { it.id != id && it.belongsToCategory(catId) }.take(16)
+                if (sameCat.isNotEmpty()) {
+                    _suggestedItems.value = sameCat
+                }
+            }
+        }
+    }
+
 
     private val _aiState = MutableStateFlow<com.saydlawy.sahab.data.ai.AiGenerationState>(com.saydlawy.sahab.data.ai.AiGenerationState.Idle)
     val aiState = _aiState.asStateFlow()
@@ -245,6 +264,7 @@ class MovieDetailViewModel(private val container: AppContainer, private val id: 
     }
 
     init {
+        loadSuggestedFromSameCategory()
         load()
     }
 

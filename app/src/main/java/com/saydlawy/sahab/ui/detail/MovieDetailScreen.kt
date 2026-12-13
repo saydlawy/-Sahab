@@ -81,10 +81,11 @@ import com.saydlawy.sahab.util.formatDuration
 private val NetflixMatchGreen = Color(0xFF46D369)
 
 @Composable
-fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> Unit) {
+fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> Unit, onOpenMovie: (String) -> Unit = {}) {
     val vm = appViewModel(key = "movie_$id") { MovieDetailViewModel(it, id) }
     val state by vm.state.collectAsStateWithLifecycle()
     val aiState by vm.aiState.collectAsStateWithLifecycle()
+    val suggestedItems by vm.suggestedItems.collectAsStateWithLifecycle()
     val refreshingMetadata by vm.refreshingMetadata.collectAsStateWithLifecycle()
     val isAdminLocked by vm.isAdminLocked.collectAsStateWithLifecycle()
     val availableGenres by vm.availableGenres.collectAsStateWithLifecycle()
@@ -145,6 +146,8 @@ fun MovieDetailScreen(id: String, onBack: () -> Unit, onPlay: (PlayRequest) -> U
                             vm.loadAvailableGenres()
                             showAdminEditor.value = true
                         },
+                        suggestedItems = suggestedItems,
+                        onOpenMovie = onOpenMovie,
                         onPlay = onPlay,
                     )
                     if (showTmdbPicker.value) {
@@ -199,15 +202,12 @@ private fun MovieNetflixContent(
     onToggleFavorite: () -> Unit,
     onRefresh: () -> Unit,
     onOpenAdminEdit: () -> Unit,
+    suggestedItems: List<com.saydlawy.sahab.data.Poster>,
+    onOpenMovie: (String) -> Unit,
     onPlay: (PlayRequest) -> Unit,
 ) {
     val screenKey = remember(details.id) { "movie/${details.id}" }
     val displayMode = LocalDisplayMode.current
-    val hPad = when (displayMode) {
-        DisplayMode.TABLET_OR_TV -> 24.dp
-        DisplayMode.PHONE_LANDSCAPE -> 16.dp
-        DisplayMode.PHONE_PORTRAIT -> 12.dp
-    }
 
     val posterList = remember(details.id, details.posterUrls, details.image) {
         buildList {
@@ -226,49 +226,57 @@ private fun MovieNetflixContent(
     } else null
     val canResume = resumeMs > 10_000
 
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = hPad, vertical = 8.dp),
-    ) {
-        val bannerHeight = (maxHeight * 0.30f).coerceIn(175.dp, 240.dp)
+    val backdropAlpha by remember(feedState) {
+        derivedStateOf {
+            if (feedState.firstVisibleItemIndex > 0) 0f
+            else (1f - (feedState.firstVisibleItemScrollOffset / 260f)).coerceIn(0f, 1f)
+        }
+    }
+    val showStickyBar by remember(feedState) {
+        derivedStateOf {
+            feedState.firstVisibleItemIndex > 0 || feedState.firstVisibleItemScrollOffset > 180
+        }
+    }
 
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 1. البانر العلوي الثابت (~30% من الشاشة بدون نص القصة)
-            DetailFixedHeroBanner(
-                title = details.name,
-                posterUrl = activePoster,
-                backdropUrl = details.backdrop,
-                rating = cleanRating,
-                year = details.year,
-                duration = details.duration,
-                genre = details.genre,
-                quality = qualityOf(details.name),
-                resumeFraction = resumeFraction,
-                modifier = Modifier.height(bannerHeight),
-            ) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val spec = resolveDetailLayoutSpec(displayMode, maxWidth)
+
+        // 1. الخلفية الكاملة من TMDB فقط (تختفي بسلاسة عند التمرير)
+        DetailFullScreenBackdrop(
+            backdropUrl = details.backdrop,
+            scrollAlpha = backdropAlpha,
+        )
+
+        val renderActions: @Composable androidx.compose.foundation.layout.RowScope.(Boolean) -> Unit = { compact ->
+            DetailPillButton(
+                text = if (canResume && !compact) Ar.resumeFrom(formatDuration(resumeMs)) else Ar.play,
+                icon = Ic.Play,
+                primary = true,
+                screenKey = screenKey,
+                focusKey = if (compact) "movie_sticky_play_btn" else "movie_play_btn",
+                isDefaultEntry = !compact,
+                onClick = { onPlay(PlayRequest(listOf(item), 0, initialPositionMs = resumeMs)) },
+            )
+            if (canResume && !compact) {
                 DetailPillButton(
-                    text = if (canResume) Ar.resumeFrom(formatDuration(resumeMs)) else Ar.play,
-                    icon = Ic.Play,
-                    primary = true,
+                    text = Ar.fromStart,
+                    icon = Ic.Refresh,
+                    primary = false,
                     screenKey = screenKey,
-                    focusKey = "movie_play_btn",
-                    isDefaultEntry = true,
-                    onClick = { onPlay(PlayRequest(listOf(item), 0, initialPositionMs = resumeMs)) },
+                    focusKey = "movie_from_start_btn",
+                    onClick = { onPlay(PlayRequest(listOf(item), 0, fromStart = true)) },
                 )
-                if (canResume) {
-                    DetailPillButton(
-                        text = Ar.fromStart,
-                        icon = Ic.Refresh,
-                        primary = false,
-                        screenKey = screenKey,
-                        focusKey = "movie_from_start_btn",
-                        onClick = { onPlay(PlayRequest(listOf(item), 0, fromStart = true)) },
-                    )
-                }
+            }
+            if (compact) {
+                DetailCircleIconButton(
+                    icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
+                    description = if (isFavorite) "في قائمتي" else "+ قائمتي",
+                    active = isFavorite,
+                    screenKey = screenKey,
+                    focusKey = "movie_fav_icon_btn",
+                    onClick = onToggleFavorite,
+                )
+            } else {
                 DetailPillButton(
                     text = if (isFavorite) "في قائمتي" else "+ قائمتي",
                     icon = if (isFavorite) Ic.Heart else Ic.HeartOutline,
@@ -277,37 +285,74 @@ private fun MovieNetflixContent(
                     focusKey = "movie_fav_btn",
                     onClick = onToggleFavorite,
                 )
+            }
+            DetailCircleIconButton(
+                icon = Ic.Refresh,
+                description = Ar.refreshData,
+                active = refreshingMetadata,
+                screenKey = screenKey,
+                focusKey = if (compact) "movie_sticky_refresh_btn" else "movie_refresh_btn",
+                onClick = onRefresh,
+            )
+            if (isAdmin) {
                 DetailCircleIconButton(
-                    icon = Ic.Refresh,
-                    description = Ar.refreshData,
-                    active = refreshingMetadata,
+                    icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
+                    description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
+                    active = isAdminLocked,
                     screenKey = screenKey,
-                    focusKey = "movie_refresh_btn",
-                    onClick = onRefresh,
+                    focusKey = if (compact) "movie_sticky_admin_btn" else "movie_admin_edit_btn",
+                    onClick = onOpenAdminEdit,
                 )
-                if (isAdmin) {
-                    DetailCircleIconButton(
-                        icon = if (isAdminLocked) Ic.Lock else Ic.Tune,
-                        description = if (isAdminLocked) "تعديل الأدمن (مقفل)" else "تعديل الأدمن",
-                        active = isAdminLocked,
-                        screenKey = screenKey,
-                        focusKey = "movie_admin_edit_btn",
-                        onClick = onOpenAdminEdit,
-                    )
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // الشريط المنكمش الثابت عند التمرير (يختفي البوستر والخلفية ويبقى الاسم + الشارات + الأزرار)
+            androidx.compose.animation.AnimatedVisibility(visible = showStickyBar) {
+                DetailStickyCompactBar(
+                    title = details.name,
+                    rating = cleanRating,
+                    year = details.year,
+                    quality = qualityOf(details.name),
+                    spec = spec,
+                    modifier = Modifier.padding(horizontal = spec.horizontalPadding, vertical = 6.dp),
+                ) {
+                    renderActions(true)
                 }
             }
 
-            // 2. المحتوى القابل للتمرير أسفل البانر الثابت
             LazyColumn(
                 state = feedState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .focusRestorer(),
-                contentPadding = PaddingValues(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(
+                    start = spec.horizontalPadding,
+                    end = spec.horizontalPadding,
+                    top = 8.dp,
+                    bottom = 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // أ. بطاقة بوسترات الفيلم الزجاجية
+                // أ. البانر الرئيسي الموسّع (الشارات والاسم الفاخر يميناً + بوستر الاشتراك يساراً)
+                item(key = "movie_hero_expanded") {
+                    DetailHeroExpanded(
+                        title = details.name,
+                        posterUrl = activePoster,
+                        rating = cleanRating,
+                        year = details.year,
+                        duration = details.duration,
+                        genre = details.genre,
+                        quality = qualityOf(details.name),
+                        spec = spec,
+                        resumeFraction = resumeFraction,
+                    ) {
+                        renderActions(spec.compactActions)
+                    }
+                }
+
+                // ب. بطاقة بوسترات الفيلم الزجاجية
                 if (posterList.size > 1) {
                     item(key = "movie_alt_posters") {
                         val density = LocalDensity.current
@@ -363,61 +408,102 @@ private fun MovieNetflixContent(
                     }
                 }
 
-                // ب. بطاقة القصة + زر الترجمة / التوليد بالذكاء الاصطناعي
-                item(key = "movie_plot_card") {
-                    GlassPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        padding = 16.dp,
-                    ) {
-                        AiStoryPlotSection(
-                            plot = details.plot,
-                            emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
-                            aiState = aiState,
-                            onGenerateStory = onGenerateStory,
-                            onTranslatePlot = onTranslatePlot,
-                            plotFontSizeSp = 14,
-                            plotLineHeightSp = 23,
+                // ج. الانقسام 70% يمين (القصة + الممثلين + الإخراج) / 30% يسار (بيانات IMDb/TMDB)
+                item(key = "movie_main_split") {
+                    val hasMeta = details.genre.isNotBlank() || details.year.isNotBlank() ||
+                        details.duration.isNotBlank() || cleanRating.isNotBlank()
+
+                    val primaryColumn: @Composable (Modifier) -> Unit = { mod ->
+                        Column(mod, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            GlassPanel(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                padding = 16.dp,
+                            ) {
+                                AiStoryPlotSection(
+                                    plot = details.plot,
+                                    emptyLabel = "لا توجد قصة متاحة لهذا الفيلم.",
+                                    aiState = aiState,
+                                    onGenerateStory = onGenerateStory,
+                                    onTranslatePlot = onTranslatePlot,
+                                    plotFontSizeSp = 14,
+                                    plotLineHeightSp = 23,
+                                )
+                            }
+
+                            if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
+                                GlassPanel(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    padding = 16.dp,
+                                ) {
+                                    if (details.castMembers.isNotEmpty()) {
+                                        CastMembersRow(members = details.castMembers)
+                                    } else {
+                                        MovieDetailRow(Ar.cast, details.cast)
+                                    }
+                                }
+                            }
+
+                            if (details.director.isNotBlank()) {
+                                GlassPanel(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    padding = 16.dp,
+                                ) {
+                                    MovieDetailRow(Ar.director, details.director)
+                                }
+                            }
+                        }
+                    }
+
+                    val imdbMetaCard: @Composable (Modifier) -> Unit = { mod ->
+                        if (hasMeta) {
+                            GlassPanel(
+                                modifier = mod,
+                                shape = RoundedCornerShape(16.dp),
+                                padding = 16.dp,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    DotTitle("بيانات IMDb", Palette.Gold, fontSize = 15.sp)
+                                    if (cleanRating.isNotBlank()) MovieDetailRow("التقييم", "★ $cleanRating")
+                                    if (details.year.isNotBlank()) MovieDetailRow("السنة", details.year)
+                                    if (details.duration.isNotBlank()) MovieDetailRow("المدة", details.duration)
+                                    if (details.genre.isNotBlank()) MovieDetailRow("التصنيف", details.genre)
+                                }
+                            }
+                        }
+                    }
+
+                    if (spec.useTwoColumns && hasMeta) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            primaryColumn(Modifier.weight(0.70f))
+                            imdbMetaCard(Modifier.weight(0.30f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            primaryColumn(Modifier.fillMaxWidth())
+                            imdbMetaCard(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+
+                // د. صف واحد: أفلام مقترحة من نفس تصنيف الاشتراك
+                if (suggestedItems.isNotEmpty()) {
+                    item(key = "movie_suggested_row") {
+                        DetailSuggestedRow(
+                            title = "أفلام مقترحة",
+                            items = suggestedItems,
+                            cardWidth = spec.suggestedCardWidth,
+                            onSelect = { poster -> onOpenMovie(poster.id) },
                         )
-                    }
-                }
-
-                // ج. بطاقة الممثلين بصورهم
-                if (details.castMembers.isNotEmpty() || details.cast.isNotBlank()) {
-                    item(key = "movie_cast_card") {
-                        GlassPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            padding = 16.dp,
-                        ) {
-                            if (details.castMembers.isNotEmpty()) {
-                                CastMembersRow(members = details.castMembers)
-                            } else {
-                                MovieDetailRow(Ar.cast, details.cast)
-                            }
-                        }
-                    }
-                }
-
-                // د. بطاقة الإخراج وباقي بيانات TMDB
-                val hasMeta = details.director.isNotBlank() || details.genre.isNotBlank() ||
-                    details.year.isNotBlank() || details.duration.isNotBlank() || cleanRating.isNotBlank()
-                if (hasMeta) {
-                    item(key = "movie_tmdb_meta_card") {
-                        GlassPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            padding = 16.dp,
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                DotTitle("معلومات الفيلم", Palette.FocusCyan, fontSize = 15.sp)
-                                if (details.director.isNotBlank()) MovieDetailRow(Ar.director, details.director)
-                                if (details.genre.isNotBlank()) MovieDetailRow("التصنيف", details.genre)
-                                if (details.year.isNotBlank()) MovieDetailRow("سنة الإصدار", details.year)
-                                if (details.duration.isNotBlank()) MovieDetailRow("المدة", details.duration)
-                                if (cleanRating.isNotBlank()) MovieDetailRow("التقييم", "★ $cleanRating")
-                            }
-                        }
                     }
                 }
             }
