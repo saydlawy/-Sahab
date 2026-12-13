@@ -84,8 +84,8 @@ internal fun ContinueWatchingSection(
 ) {
     val isTvOrTablet = LocalDisplayMode.current == DisplayMode.TABLET_OR_TV
     val horizPad = if (isTvOrTablet) 24.dp else 14.dp
-    val cardWidth = if (isTvOrTablet) 232.dp else 198.dp
-    val cardHeight = if (isTvOrTablet) 114.dp else 102.dp
+    val cardWidth = if (isTvOrTablet) 142.dp else 120.dp
+    val cardHeight = if (isTvOrTablet) 213.dp else 180.dp
     val rowState = rememberRestorableLazyListState("home_continue_watching_row")
 
     Column(
@@ -161,8 +161,8 @@ internal fun ContinueWatchingCard(
     val barColor = if (useRedBar) Palette.LiveBadgeRed else Palette.FocusCyan
 
     val isTvOrTablet = LocalDisplayMode.current == DisplayMode.TABLET_OR_TV
-    val cardWidth = if (isTvOrTablet) 232.dp else 198.dp
-    val cardHeight = if (isTvOrTablet) 114.dp else 102.dp
+    val cardWidth = if (isTvOrTablet) 142.dp else 120.dp
+    val cardHeight = if (isTvOrTablet) 213.dp else 180.dp
     val density = LocalDensity.current
     val imgWPx = remember(density, cardWidth) { with(density) { cardWidth.roundToPx() }.takeIf { it > 0 } }
     val imgHPx = remember(density, cardHeight) { with(density) { cardHeight.roundToPx() }.takeIf { it > 0 } }

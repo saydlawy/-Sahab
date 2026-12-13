@@ -400,7 +400,7 @@ private fun AddonHorizontalPosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(2f / 3f)
                 .background(Palette.CinematicBgSecondary),
         ) {
             if (!item.posterUrl.isNullOrBlank()) {

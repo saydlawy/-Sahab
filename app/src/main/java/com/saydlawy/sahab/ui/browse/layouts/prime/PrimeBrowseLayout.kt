@@ -211,10 +211,10 @@ private fun PrimeContinueWatchingShelf(
     isPhone: Boolean,
 ) {
     val rowState = rememberRestorableLazyListState("${route}_prime_recents")
-    val cardW = if (isPhone) 172.dp else 232.dp
+    val cardW = if (isPhone) 118.dp else 138.dp
     val density = LocalDensity.current
     val cardWPx = remember(density, cardW) { with(density) { cardW.roundToPx() } }
-    val cardHPx = remember(cardWPx) { (cardWPx * 9) / 16 }
+    val cardHPx = remember(cardWPx) { (cardWPx * 3) / 2 }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = Ar.continueWatching,
@@ -241,7 +241,7 @@ private fun PrimeContinueWatchingShelf(
                 Box(
                     Modifier
                         .width(cardW)
-                        .aspectRatio(16f / 9f)
+                        .aspectRatio(2f / 3f)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
@@ -382,18 +382,14 @@ private fun PrimeTile(
     val shape = RoundedCornerShape(8.dp)
     val isPhone = LocalDisplayMode.current == DisplayMode.PHONE_PORTRAIT
     val density = LocalDensity.current
-    val tileW = if (landscape) {
-        if (isPhone) 172.dp else 232.dp
-    } else {
-        if (isPhone) 118.dp else 138.dp
-    }
+    val tileW = if (isPhone) 118.dp else 138.dp
     val tileWPx = remember(density, tileW) { with(density) { tileW.roundToPx() }.takeIf { it > 0 } }
-    val tileHPx = remember(tileWPx, landscape) {
-        tileWPx?.let { w -> if (landscape) (w * 9) / 16 else (w * 3) / 2 }
+    val tileHPx = remember(tileWPx) {
+        tileWPx?.let { w -> (w * 3) / 2 }
     }
     Box(
         modifier
-            .aspectRatio(if (landscape) 16f / 9f else 2f / 3f)
+            .aspectRatio(2f / 3f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
