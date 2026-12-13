@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -250,7 +251,7 @@ fun SahabTopBar(
         current == Routes.INSTANT_WATCH
     val effectiveBack = if (isMainTab) null else onBack
 
-    Box(modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth().statusBarsPadding()) {
         when (displayMode) {
             DisplayMode.TABLET_OR_TV, DisplayMode.PHONE_LANDSCAPE -> {
                 val compact = displayMode == DisplayMode.PHONE_LANDSCAPE
@@ -328,7 +329,7 @@ fun SahabTopBar(
                     Box(Modifier.align(Alignment.CenterEnd)) {
                         TopBarProfileButton(
                             active = current == Routes.SETTINGS,
-                            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+                            onClick = { onTab(Routes.SETTINGS) },
                             size = 34.dp,
                         )
                     }
@@ -373,7 +374,7 @@ private fun AppleGlassPillNavBar(
                     .clip(CircleShape)
                     .background(if (active) Color.White else Color.Transparent)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { if (current != route) onTab(route) }
+                    .clickable { onTab(route) }
                     .padding(
                         horizontal = if (compact) 12.dp else 16.dp,
                         vertical = if (compact) 6.dp else 8.dp,
@@ -398,7 +399,7 @@ private fun AppleGlassPillNavBar(
         )
         TopBarProfileButton(
             active = current == Routes.SETTINGS,
-            onClick = { if (current != Routes.SETTINGS) onTab(Routes.SETTINGS) },
+            onClick = { onTab(Routes.SETTINGS) },
             size = if (compact) 30.dp else 34.dp,
         )
     }

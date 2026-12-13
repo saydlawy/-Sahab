@@ -99,8 +99,8 @@ internal fun resolveDetailLayoutSpec(displayMode: DisplayMode, maxWidth: Dp): De
             deviceClass = DetailDeviceClass.TV,
             horizontalPadding = 28.dp,
             heroPosterWidth = 164.dp,
-            titleFontSize = 38.sp,
-            titleLineHeight = 44.sp,
+            titleFontSize = 44.sp,
+            titleLineHeight = 50.sp,
             useTwoColumns = true,
             compactActions = false,
             suggestedCardWidth = 136.dp,
@@ -109,8 +109,8 @@ internal fun resolveDetailLayoutSpec(displayMode: DisplayMode, maxWidth: Dp): De
             deviceClass = DetailDeviceClass.TABLET,
             horizontalPadding = 22.dp,
             heroPosterWidth = 142.dp,
-            titleFontSize = 32.sp,
-            titleLineHeight = 36.sp,
+            titleFontSize = 36.sp,
+            titleLineHeight = 42.sp,
             useTwoColumns = true,
             compactActions = false,
             suggestedCardWidth = 124.dp,
@@ -150,16 +150,16 @@ internal fun DetailFullScreenBackdrop(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha((scrollAlpha * 0.58f).coerceIn(0f, 0.58f)),
+                    .alpha((scrollAlpha * 0.85f).coerceIn(0f, 0.85f)),
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to Palette.CinematicBg.copy(alpha = 0.25f),
-                            0.42f to Palette.CinematicBg.copy(alpha = 0.62f),
-                            0.78f to Palette.CinematicBg.copy(alpha = 0.92f),
+                            0.0f to Palette.CinematicBg.copy(alpha = 0.15f),
+                            0.45f to Palette.CinematicBg.copy(alpha = 0.42f),
+                            0.78f to Palette.CinematicBg.copy(alpha = 0.85f),
                             1.0f to Palette.CinematicBg,
                         ),
                     ),
@@ -169,9 +169,9 @@ internal fun DetailFullScreenBackdrop(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            0.0f to Palette.CinematicBg.copy(alpha = 0.35f),
-                            0.55f to Palette.CinematicBg.copy(alpha = 0.72f),
-                            1.0f to Palette.CinematicBg.copy(alpha = 0.92f),
+                            0.0f to Palette.CinematicBg.copy(alpha = 0.12f),
+                            0.55f to Palette.CinematicBg.copy(alpha = 0.45f),
+                            1.0f to Palette.CinematicBg.copy(alpha = 0.78f),
                         ),
                     ),
             )
@@ -199,28 +199,26 @@ internal fun LuxuryCinematicTitle(
         )
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides titleDirection) {
-        Text(
-            text = title,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Start,
-            style = TextStyle(
-                brush = metallicBrush,
-                fontSize = fontSize,
-                lineHeight = lineHeight,
-                fontWeight = FontWeight.Black,
-                fontFamily = if (isArabic) FontFamily.Default else FontFamily.Serif,
-                letterSpacing = if (isArabic) 0.sp else 1.2.sp,
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.85f),
-                    offset = Offset(0f, 4f),
-                    blurRadius = 14f,
-                ),
+    Text(
+        text = title,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Right,
+        style = TextStyle(
+            brush = metallicBrush,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = FontWeight.Black,
+            fontFamily = if (isArabic) FontFamily.Default else FontFamily.Serif,
+            letterSpacing = if (isArabic) 0.sp else 1.4.sp,
+            shadow = Shadow(
+                color = Color.Black.copy(alpha = 0.90f),
+                offset = Offset(0f, 5f),
+                blurRadius = 16f,
             ),
-            modifier = modifier.fillMaxWidth(),
-        )
-    }
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
