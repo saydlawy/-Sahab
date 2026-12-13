@@ -353,7 +353,7 @@ private fun SeriesNetflixContent(
         Column(modifier = Modifier.fillMaxSize()) {
             topBar()
             // الشريط المنكمش الثابت عند التمرير
-            androidx.compose.animation.AnimatedVisibility(visible = showStickyBar && spec.deviceClass == DetailDeviceClass.PHONE_PORTRAIT) {
+            androidx.compose.animation.AnimatedVisibility(visible = false) {
                 DetailStickyCompactBar(
                     title = details.name,
                     rating = cleanRating,

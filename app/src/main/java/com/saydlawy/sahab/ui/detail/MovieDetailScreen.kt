@@ -311,7 +311,7 @@ private fun MovieNetflixContent(
         Column(modifier = Modifier.fillMaxSize()) {
             topBar()
             // الشريط المنكمش الثابت عند التمرير (يختفي البوستر والخلفية ويبقى الاسم + الشارات + الأزرار)
-            androidx.compose.animation.AnimatedVisibility(visible = showStickyBar && spec.deviceClass == DetailDeviceClass.PHONE_PORTRAIT) {
+            androidx.compose.animation.AnimatedVisibility(visible = false) {
                 DetailStickyCompactBar(
                     title = details.name,
                     rating = cleanRating,

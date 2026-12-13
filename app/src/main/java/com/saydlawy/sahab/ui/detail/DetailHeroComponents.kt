@@ -40,6 +40,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.saydlawy.sahab.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -179,46 +184,87 @@ internal fun DetailFullScreenBackdrop(
     }
 }
 
+private val CinematicTitleFontFamily = FontFamily(
+    Font(R.font.cairo_black, FontWeight.Black),
+)
+
 @Composable
 internal fun LuxuryCinematicTitle(
     title: String,
     fontSize: TextUnit,
     lineHeight: TextUnit,
     maxLines: Int = 2,
+    depth: Int = 3,
     modifier: Modifier = Modifier,
 ) {
     val isArabic = remember(title) { isMostlyArabicText(title) }
-    val titleDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     val metallicBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
                 Color(0xFFFFFFFF),
-                Color(0xFFF3E7C9),
-                Color(0xFFD5DCE8),
+                Color(0xFFF6E6C2),
+                Color(0xFFD2DCEB),
             ),
         )
     }
-
-    Text(
-        text = title,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.Right,
-        style = TextStyle(
-            brush = metallicBrush,
-            fontSize = fontSize,
-            lineHeight = lineHeight,
-            fontWeight = FontWeight.Black,
-            fontFamily = if (isArabic) FontFamily.Default else FontFamily.Serif,
-            letterSpacing = if (isArabic) 0.sp else 1.4.sp,
-            shadow = Shadow(
-                color = Color.Black.copy(alpha = 0.90f),
-                offset = Offset(0f, 5f),
-                blurRadius = 16f,
-            ),
-        ),
-        modifier = modifier.fillMaxWidth(),
+    val baseStyle = TextStyle(
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        fontWeight = FontWeight.Black,
+        fontFamily = CinematicTitleFontFamily,
+        letterSpacing = if (isArabic) 0.sp else 1.2.sp,
     )
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // 1. طبقات التجسيم الثلاثي الأبعاد الخفيف
+        for (i in depth downTo 1) {
+            val offsetDp = (i * 0.9f).dp
+            val extrusionColor = if (i > depth / 2) Color(0xFF0A0D14) else Color(0xFF232B3B)
+            Text(
+                text = title,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Right,
+                style = baseStyle.copy(color = extrusionColor),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(x = offsetDp, y = offsetDp),
+            )
+        }
+
+        // 2. طبقة الحدود الخارجية الحادة
+        Text(
+            text = title,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Right,
+            style = baseStyle.copy(
+                color = Color(0xFF090C12),
+                drawStyle = Stroke(
+                    width = 5f,
+                    join = StrokeJoin.Round,
+                ),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        // 3. الطبقة الأمامية بالتدرج المعدني والظل السينمائي
+        Text(
+            text = title,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Right,
+            style = baseStyle.copy(
+                brush = metallicBrush,
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.85f),
+                    offset = Offset(0f, 4f),
+                    blurRadius = 12f,
+                ),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -468,15 +514,15 @@ internal fun DetailGlassCard(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
     padding: Dp = 16.dp,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
+    Column(
         modifier = modifier
             .clip(shape)
             .background(Palette.CinematicBg.copy(alpha = 0.48f))
             .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
             .padding(padding),
-    ) {
-        content()
-    }
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
