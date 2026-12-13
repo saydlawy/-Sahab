@@ -42,9 +42,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import com.saydlawy.sahab.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -195,77 +192,29 @@ internal fun LuxuryCinematicTitle(
     fontSize: TextUnit,
     lineHeight: TextUnit,
     maxLines: Int = 2,
-    depth: Int = 3,
     modifier: Modifier = Modifier,
 ) {
     val isArabic = remember(title) { isMostlyArabicText(title) }
-    val metallicBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFFFFF),
-                Color(0xFFF6E6C2),
-                Color(0xFFD2DCEB),
+    Text(
+        text = title,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Right,
+        style = TextStyle(
+            color = Color.White,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = FontWeight.Black,
+            fontFamily = CinematicTitleFontFamily,
+            letterSpacing = if (isArabic) 0.sp else 0.8.sp,
+            shadow = Shadow(
+                color = Color.Black.copy(alpha = 0.72f),
+                offset = Offset(0f, 3f),
+                blurRadius = 14f,
             ),
-        )
-    }
-    val baseStyle = TextStyle(
-        fontSize = fontSize,
-        lineHeight = lineHeight,
-        fontWeight = FontWeight.Black,
-        fontFamily = CinematicTitleFontFamily,
-        letterSpacing = if (isArabic) 0.sp else 1.2.sp,
+        ),
+        modifier = modifier.fillMaxWidth(),
     )
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        // 1. طبقات التجسيم الثلاثي الأبعاد الخفيف
-        for (i in depth downTo 1) {
-            val offsetDp = (i * 0.9f).dp
-            val extrusionColor = if (i > depth / 2) Color(0xFF0A0D14) else Color(0xFF232B3B)
-            Text(
-                text = title,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Right,
-                style = baseStyle.copy(color = extrusionColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(x = offsetDp, y = offsetDp),
-            )
-        }
-
-        // 2. طبقة الحدود الخارجية الحادة
-        Text(
-            text = title,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Right,
-            style = baseStyle.copy(
-                color = Color(0xFF090C12),
-                drawStyle = Stroke(
-                    width = 5f,
-                    join = StrokeJoin.Round,
-                ),
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        // 3. الطبقة الأمامية بالتدرج المعدني والظل السينمائي
-        Text(
-            text = title,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Right,
-            style = baseStyle.copy(
-                brush = metallicBrush,
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.85f),
-                    offset = Offset(0f, 4f),
-                    blurRadius = 12f,
-                ),
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }
 
 @Composable
