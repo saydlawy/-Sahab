@@ -102,6 +102,7 @@ fun EpgDialog(channelName: String, channelId: String, onDismiss: () -> Unit) {
                 else -> ProgramList(list)
             }
         }
+        }
     }
 }
 
@@ -174,7 +175,6 @@ private fun ProgramList(programs: List<Program>) {
                     }
                 }
             }
-        }
         }
     }
 }
