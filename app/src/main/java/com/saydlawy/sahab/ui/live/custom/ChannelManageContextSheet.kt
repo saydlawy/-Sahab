@@ -92,11 +92,17 @@ internal fun ChannelManageContextSheet(
                     }
                 }
 
+                var confirmHide by remember(channel.id) { mutableStateOf(false) }
                 GlassButton(
-                    text = "إخفاء القناة",
+                    text = if (confirmHide) "تأكيد إخفاء «${channel.name}»" else "إخفاء القناة",
+                    primary = confirmHide,
                     onClick = {
-                        onHideChannel()
-                        onDismiss()
+                        if (confirmHide) {
+                            onHideChannel()
+                            onDismiss()
+                        } else {
+                            confirmHide = true
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

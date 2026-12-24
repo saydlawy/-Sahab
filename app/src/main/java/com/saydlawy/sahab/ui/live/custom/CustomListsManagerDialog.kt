@@ -121,9 +121,18 @@ internal fun CustomListsManagerDialog(
                                     text = "القنوات",
                                     onClick = { onEditChannels(list) },
                                 )
+                                var confirmDelete by remember(list.listId) { mutableStateOf(false) }
                                 GlassButton(
-                                    text = "حذف",
-                                    onClick = { onDeleteList(list.listId) },
+                                    text = if (confirmDelete) "تأكيد الحذف" else "حذف",
+                                    primary = confirmDelete,
+                                    onClick = {
+                                        if (confirmDelete) {
+                                            confirmDelete = false
+                                            onDeleteList(list.listId)
+                                        } else {
+                                            confirmDelete = true
+                                        }
+                                    },
                                 )
                             }
                         }

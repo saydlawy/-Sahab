@@ -46,6 +46,7 @@ internal fun CustomListChannelPickerDialog(
     list: ChannelListEntity,
     allChannels: List<Channel>,
     initialOrderedIds: List<String>,
+    isLoading: Boolean = false,
     onSave: (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -101,16 +102,22 @@ internal fun CustomListChannelPickerDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${orderedIds.size} قناة مختارة",
+                            text = if (isLoading) "جارٍ تحميل القنوات..." else "${orderedIds.size} قناة مختارة",
                             fontSize = 12.sp,
                             color = Palette.FocusCyan,
                         )
                     }
-                    GlassButton(
-                        text = "حفظ",
-                        primary = true,
-                        onClick = { onSave(orderedIds) },
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton(
+                            text = "إلغاء",
+                            onClick = onDismiss,
+                        )
+                        GlassButton(
+                            text = "حفظ",
+                            primary = true,
+                            onClick = { if (!isLoading) onSave(orderedIds) },
+                        )
+                    }
                 }
 
                 SearchBox(

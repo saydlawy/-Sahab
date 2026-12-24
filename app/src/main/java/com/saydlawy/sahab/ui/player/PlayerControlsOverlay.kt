@@ -169,6 +169,7 @@ internal fun UnifiedFullscreenPlayerOsd(
     onOpenAudioTracks: () -> Unit = onOpenTracks,
     onOpenSubtitleTracks: () -> Unit = onOpenTracks,
     onToggleDrawer: () -> Unit,
+    onExitFullscreen: (() -> Unit)? = null,
 ) {
     val subtitleText = if (isLive) {
         currentProgram?.title?.takeIf { it.isNotBlank() } ?: item.subtitle
@@ -392,6 +393,14 @@ internal fun UnifiedFullscreenPlayerOsd(
                             onClick = onCycleResize,
                             size = 38.dp,
                         )
+                        if (onExitFullscreen != null) {
+                            OsdPillButton(
+                                text = "تصغير",
+                                icon = Ic.ArrowDown,
+                                active = false,
+                                onClick = onExitFullscreen,
+                            )
+                        }
                     }
                 }
             }

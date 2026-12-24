@@ -329,16 +329,21 @@ fun LiveScreen(onBack: () -> Unit, onPlay: (PlayRequest) -> Unit) {
         )
     }
 
+    var loadingPickerList by remember { mutableStateOf(false) }
+
     if (showManageLists) {
         CustomListsManagerDialog(
             lists = state.customLists,
             onCreateList = vm::createCustomList,
             onEditChannels = { list ->
                 showManageLists = false
+                editingListIds = emptyList()
+                loadingPickerList = true
                 editingList = list
                 playScope.launch {
                     allChannelsForPicker = vm.allLiveChannels()
                     editingListIds = vm.listChannelIds(list.listId)
+                    loadingPickerList = false
                 }
             },
             onDeleteList = vm::deleteCustomList,
@@ -354,6 +359,7 @@ fun LiveScreen(onBack: () -> Unit, onPlay: (PlayRequest) -> Unit) {
             list = list,
             allChannels = allChannelsForPicker,
             initialOrderedIds = editingListIds,
+            isLoading = loadingPickerList,
             onSave = { orderedIds ->
                 vm.saveListChannels(list.listId, orderedIds)
                 editingList = null
@@ -361,6 +367,7 @@ fun LiveScreen(onBack: () -> Unit, onPlay: (PlayRequest) -> Unit) {
             },
             onDismiss = {
                 editingList = null
+                loadingPickerList = false
                 focusNav.onScreenResumed(Routes.LIVE)
             },
         )

@@ -117,15 +117,53 @@ internal fun ContinueWatchingSection(
                 )
             }
             if (hasRealRecents) {
+                var showClearConfirm by remember { mutableStateOf(false) }
                 Text(
                     text = "مسح السجل",
                     color = Palette.TextMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .tvFocusHighlight(RoundedCornerShape(8.dp), onClick = onClearRecents)
+                        .tvFocusHighlight(RoundedCornerShape(8.dp), onClick = { showClearConfirm = true })
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
+                if (showClearConfirm) {
+                    androidx.compose.ui.window.Dialog(onDismissRequest = { showClearConfirm = false }) {
+                        com.saydlawy.sahab.ui.components.GlassPanel(
+                            shape = RoundedCornerShape(22.dp),
+                            strong = true,
+                            padding = 22.dp,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = "مسح سجل المشاهدة؟",
+                                    color = Palette.Text,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "سيتم حذف جميع نقاط التوقف في قائمة «تابع المشاهدة» لهذا الحساب.",
+                                    color = Palette.TextDim,
+                                    fontSize = 13.sp,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    com.saydlawy.sahab.ui.components.GlassButton(
+                                        text = "مسح السجل",
+                                        primary = true,
+                                        onClick = {
+                                            showClearConfirm = false
+                                            onClearRecents()
+                                        },
+                                    )
+                                    com.saydlawy.sahab.ui.components.GlassButton(
+                                        text = com.saydlawy.sahab.util.Ar.cancel,
+                                        onClick = { showClearConfirm = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
