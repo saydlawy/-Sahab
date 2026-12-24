@@ -233,6 +233,21 @@ fun GlassTextField(
                     .tvFocusHighlight(RoundedCornerShape(10.dp)) { reveal = !reveal }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             )
+        } else if (value.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .tvFocusHighlight(RoundedCornerShape(10.dp)) { onValueChange("") }
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Ic.Close,
+                    contentDescription = "مسح",
+                    tint = Palette.TextDim,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         if (leading != null) {
             Spacer(Modifier.width(10.dp))

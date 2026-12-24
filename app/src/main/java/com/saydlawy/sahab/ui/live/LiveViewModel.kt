@@ -289,6 +289,10 @@ class LiveViewModel(private val container: AppContainer) : ViewModel() {
 
     fun select(categoryId: String) {
         channelsJob?.cancel()
+        searchJob?.cancel()
+        if (_state.value.query.isNotEmpty() || _state.value.searchResults != null) {
+            _state.update { it.copy(query = "", searchResults = null) }
+        }
         if (categoryId.startsWith(CUSTOM_LIST_PREFIX)) {
             val listId = categoryId.removePrefix(CUSTOM_LIST_PREFIX)
             _state.update { it.copy(selectedId = categoryId, loadingChannels = true, error = null) }

@@ -61,12 +61,8 @@ fun CastMembersRow(
             contentPadding = PaddingValues(horizontal = 2.dp),
         ) {
             items(members, key = { "${it.name}|${it.photoUrl}" }) { member ->
-                var focused by remember { mutableStateOf(false) }
                 Column(
-                    modifier = Modifier
-                        .width(74.dp)
-                        .onFocusChanged { focused = it.isFocused }
-                        .focusable(),
+                    modifier = Modifier.width(74.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -75,8 +71,8 @@ fun CastMembersRow(
                             .clip(CircleShape)
                             .background(Palette.CardSurfaceElevated)
                             .border(
-                                width = if (focused) 2.5.dp else 1.dp,
-                                color = if (focused) Palette.FocusCyan else Color.White.copy(alpha = 0.16f),
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.16f),
                                 shape = CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -111,8 +107,8 @@ fun CastMembersRow(
                     Text(
                         text = member.name,
                         fontSize = 11.sp,
-                        fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
-                        color = if (focused) Palette.FocusCyan else Palette.Text,
+                        fontWeight = FontWeight.Medium,
+                        color = Palette.Text,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         lineHeight = 14.sp,

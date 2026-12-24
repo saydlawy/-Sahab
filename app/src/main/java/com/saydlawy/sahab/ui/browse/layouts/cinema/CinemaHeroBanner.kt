@@ -20,11 +20,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -209,10 +214,17 @@ internal fun CinemaHeroBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    var playFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(if (playFocused) Palette.FocusCyan else Color.White)
+                            .border(
+                                width = if (playFocused) 2.dp else 0.dp,
+                                color = if (playFocused) Color.White else Color.Transparent,
+                                shape = CircleShape,
+                            )
+                            .onFocusChanged { playFocused = it.isFocused }
                             .clickable(onClick = onOpen)
                             .padding(
                                 horizontal = if (isCompact) 14.dp else 18.dp,
@@ -237,11 +249,17 @@ internal fun CinemaHeroBanner(
                         )
                     }
 
+                    var favFocused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                     Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
-                            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                            .background(if (favFocused) Palette.FocusCyan.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f))
+                            .border(
+                                width = if (favFocused) 2.dp else 1.dp,
+                                color = if (favFocused) Palette.FocusCyan else Color.White.copy(alpha = 0.24f),
+                                shape = CircleShape,
+                            )
+                            .onFocusChanged { favFocused = it.isFocused }
                             .clickable(onClick = onToggleFavorite)
                             .padding(
                                 horizontal = if (isCompact) 11.dp else 14.dp,
@@ -271,7 +289,7 @@ internal fun CinemaHeroBanner(
 
                 if (canCycle) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         HeroArrowButton(symbol = "‹", onClick = onPrevHero)
@@ -285,12 +303,18 @@ internal fun CinemaHeroBanner(
 
 @Composable
 private fun HeroArrowButton(symbol: String, onClick: () -> Unit) {
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Box(
         modifier = Modifier
-            .size(30.dp)
+            .size(38.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.42f))
-            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            .background(if (focused) Palette.FocusCyan.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.42f))
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Palette.FocusCyan else Color.White.copy(alpha = 0.22f),
+                shape = CircleShape,
+            )
+            .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

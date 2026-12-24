@@ -453,12 +453,20 @@ private fun AppearanceSlider(
                         android.view.KeyEvent.KEYCODE_DPAD_UP ->
                             if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(FocusDirection.Up) else false
                         android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            if (event.type == KeyEventType.KeyDown) applyDelta(step)
-                            true
+                            if (localValue >= range.endInclusive - 0.001f) {
+                                false
+                            } else {
+                                if (event.type == KeyEventType.KeyDown) applyDelta(step)
+                                true
+                            }
                         }
                         android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
-                            if (event.type == KeyEventType.KeyDown) applyDelta(-step)
-                            true
+                            if (localValue <= range.start + 0.001f) {
+                                false
+                            } else {
+                                if (event.type == KeyEventType.KeyDown) applyDelta(-step)
+                                true
+                            }
                         }
                         else -> false
                     }

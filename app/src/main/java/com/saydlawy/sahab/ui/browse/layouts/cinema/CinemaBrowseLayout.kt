@@ -134,6 +134,12 @@ internal fun CinemaBrowseLayout(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                com.saydlawy.sahab.ui.components.SearchBox(
+                    value = state.query,
+                    onValueChange = callbacks.onQuery,
+                    placeholder = Ar.searchTitles,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 // شريط تصنيفات أفقي قابل للتمرير في الهاتف العمودي
                 LazyRow(
                     state = tabsListState,
@@ -218,6 +224,14 @@ internal fun CinemaBrowseLayout(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    item(key = "cinema_search_box") {
+                        com.saydlawy.sahab.ui.components.SearchBox(
+                            value = state.query,
+                            onValueChange = callbacks.onQuery,
+                            placeholder = Ar.searchTitles,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        )
+                    }
                     item(key = ALL_CAT_ID) {
                         CinemaCategoryItem(
                             label = Ar.all,

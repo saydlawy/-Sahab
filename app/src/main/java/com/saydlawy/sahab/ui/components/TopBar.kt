@@ -368,11 +368,24 @@ private fun AppleGlassPillNavBar(
         items.forEach { (route, label) ->
             val selected = current == route
             var focused by remember { mutableStateOf(false) }
-            val active = selected || focused
+            val bgColor = when {
+                focused -> Palette.FocusCyan
+                selected -> Color.White
+                else -> Color.Transparent
+            }
+            val textColor = when {
+                focused -> Color(0xFF0B0E14)
+                selected -> Color(0xFF0B0E14)
+                else -> Color.White.copy(alpha = 0.86f)
+            }
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (active) Color.White else Color.Transparent)
+                    .background(bgColor)
+                    .then(
+                        if (focused) Modifier.border(2.dp, Color.White, CircleShape)
+                        else Modifier,
+                    )
                     .onFocusChanged { focused = it.isFocused }
                     .clickable { onTab(route) }
                     .padding(
@@ -383,9 +396,9 @@ private fun AppleGlassPillNavBar(
             ) {
                 Text(
                     text = label,
-                    color = if (active) Color(0xFF0B0E14) else Color.White.copy(alpha = 0.86f),
+                    color = textColor,
                     fontSize = if (compact) 12.sp else 13.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                 )
             }

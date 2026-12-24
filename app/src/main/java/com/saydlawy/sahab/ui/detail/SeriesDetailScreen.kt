@@ -242,9 +242,14 @@ private fun SeriesNetflixContent(
     val activePoster = posterList.getOrElse(selectedPosterIndex) { details.cover }
 
     val seasons = details.seasons
-    var selectedSeasonIndex by remember(details.id) { mutableIntStateOf(0) }
+    var selectedSeasonIndex by remember(details.id) {
+        mutableIntStateOf(focusNav.getSelectedSeason(details.id).coerceAtLeast(0))
+    }
     if (selectedSeasonIndex >= seasons.size && seasons.isNotEmpty()) {
         selectedSeasonIndex = 0
+    }
+    LaunchedEffect(details.id, selectedSeasonIndex) {
+        focusNav.setSelectedSeason(details.id, selectedSeasonIndex)
     }
     val season = seasons.getOrNull(selectedSeasonIndex) ?: seasons.firstOrNull()
     val visibleEpisodes = remember(details.episodes, season) {
