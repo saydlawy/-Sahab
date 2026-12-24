@@ -66,15 +66,32 @@ fun InstantWatchSettingsPanel(
             SettingToggleRow("حفظ تقدم المشاهدة محلياً", "الاحتفاظ بموضع التوقف على الجهاز فقط", settings.saveProgressLocally) {
                 sessionManager.preferences.setSaveProgressLocally(it)
             }
+            var showClearHistoryConfirm by remember { mutableStateOf(false) }
             OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        sessionManager.orchestrator.clearHistory()
-                        feedback = "تم مسح سجل المشاهدة الفورية بنجاح."
-                    }
-                },
+                onClick = { showClearHistoryConfirm = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger),
             ) { Text("مسح سجل المشاهدة الفورية") }
+            if (showClearHistoryConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showClearHistoryConfirm = false },
+                    title = { Text("مسح سجل المشاهدة الفورية؟") },
+                    text = { Text("سيتم حذف جميع عناصر سجل المشاهدة الفورية المحفوظة محلياً.") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                showClearHistoryConfirm = false
+                                scope.launch {
+                                    sessionManager.orchestrator.clearHistory()
+                                    feedback = "تم مسح سجل المشاهدة الفورية بنجاح."
+                                }
+                            },
+                        ) { Text("مسح") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showClearHistoryConfirm = false }) { Text("إلغاء") }
+                    },
+                )
+            }
         }
 
         SettingsAccordionCard(

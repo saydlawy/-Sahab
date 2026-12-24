@@ -529,15 +529,54 @@ private fun SettingsDetailContent(
             val cloudScope = androidx.compose.runtime.rememberCoroutineScope()
             val cloudBgStatus by container.catalogSync.bgEnrichStatus.collectAsStateWithLifecycle()
             val cloudAutoUpload by container.prefs.cloudAutoUploadEnabled.collectAsStateWithLifecycle(initialValue = true)
+            var showCloudLogoutConfirm by remember { mutableStateOf(false) }
+            val cloudContext = LocalContext.current
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 CloudAccountPanel(
                     email = cloudUser?.email,
                     onLogin = onOpenCloudLogin,
-                    onLogout = {
-                        container.authManager.signOut()
-                        onLoggedOut()
-                    }
+                    onLogout = { showCloudLogoutConfirm = true },
                 )
+                if (showCloudLogoutConfirm) {
+                    Dialog(onDismissRequest = { showCloudLogoutConfirm = false }) {
+                        GlassPanel(shape = RoundedCornerShape(22.dp), strong = true, padding = 22.dp) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = "فصل الحساب السحابي؟",
+                                    color = Palette.Text,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "سيتم إيقاف المزامنة السحابية فقط مع الاحتفاظ باشتراكك وقنواتك المحلية على هذا الجهاز.",
+                                    color = Palette.TextDim,
+                                    fontSize = 13.sp,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    GlassButton(
+                                        text = "فصل السحابة",
+                                        primary = true,
+                                        onClick = {
+                                            showCloudLogoutConfirm = false
+                                            container.stopAutoSync()
+                                            container.mergeCoordinator.reset()
+                                            container.authManager.signOut(cloudContext)
+                                            android.widget.Toast.makeText(
+                                                cloudContext,
+                                                "تم فصل الحساب السحابي",
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        },
+                                    )
+                                    GlassButton(
+                                        text = Ar.cancel,
+                                        onClick = { showCloudLogoutConfirm = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -598,7 +637,10 @@ private fun SettingsDetailContent(
         "sources" -> {
             val appCtx = LocalContext.current.applicationContext
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                SourcesPanel(container = container)
+                SourcesPanel(
+                    container = container,
+                    onAllSourcesDeleted = onLoggedOut,
+                )
                 ActiveSourceDetailsPanel(
                     container = container,
                     account = account,

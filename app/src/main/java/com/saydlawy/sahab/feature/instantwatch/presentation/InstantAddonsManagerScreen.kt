@@ -651,7 +651,20 @@ private fun AddonManagerCard(
                 if (cachedItemsCount > 0) {
                     AddonActionChip("مسح الكاش", Palette.TextDim, onClick = onClearCache)
                 }
-                AddonActionChip("حذف", Palette.LiveBadgeRed, onClick = onRemove)
+                var confirmRemove by remember(addon.id) { mutableStateOf(false) }
+                AddonActionChip(
+                    label = if (confirmRemove) "تأكيد الحذف" else "حذف",
+                    accent = Palette.LiveBadgeRed,
+                    filled = confirmRemove,
+                    onClick = {
+                        if (confirmRemove) {
+                            confirmRemove = false
+                            onRemove()
+                        } else {
+                            confirmRemove = true
+                        }
+                    },
+                )
             }
 
             AnimatedVisibility(visible = isExpanded && addon.catalogs.isNotEmpty()) {

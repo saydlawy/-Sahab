@@ -107,12 +107,16 @@ internal fun InfoRow(label: String, value: String) {
 
 
 @Composable
-internal fun SourcesPanel(container: AppContainer) {
+internal fun SourcesPanel(
+    container: AppContainer,
+    onAllSourcesDeleted: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     val activeAccount by container.prefs.account.collectAsStateWithLifecycle(initialValue = null)
     val isSwitching by container.switchingAccount.collectAsStateWithLifecycle()
     var accounts by remember { mutableStateOf<List<Account>>(emptyList()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var pendingDeleteAccount by remember { mutableStateOf<Account?>(null) }
 
     LaunchedEffect(activeAccount) {
         accounts = container.prefs.getAccounts()
@@ -174,21 +178,56 @@ internal fun SourcesPanel(container: AppContainer) {
                         }
                         
                         GlassButton(text = "حذف", onClick = {
-                            scope.launch {
-                                container.prefs.deleteAccount(acc.id)
-                                val newList = container.prefs.getAccounts()
-                                accounts = newList
-                                container.userSyncService.saveAccounts(newList)
-                                if (acc.id == activeAccount?.id) {
-                                    val next = newList.firstOrNull()
-                                    if (next != null) {
-                                        container.switchAccount(next)
-                                    } else {
-                                        container.clearAllLocalData(clearPrefsAccount = true)
+                            pendingDeleteAccount = acc
+                        })
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDeleteAccount?.let { targetAcc ->
+        Dialog(onDismissRequest = { pendingDeleteAccount = null }) {
+            GlassPanel(shape = RoundedCornerShape(22.dp), strong = true, padding = 22.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "حذف المصدر؟",
+                        color = Palette.Text,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "سيتم حذف الاشتراك «${targetAcc.name.ifBlank { targetAcc.server }}» من هذا الجهاز والسحابة.",
+                        color = Palette.TextDim,
+                        fontSize = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassButton(
+                            text = "حذف",
+                            primary = true,
+                            onClick = {
+                                pendingDeleteAccount = null
+                                scope.launch {
+                                    container.prefs.deleteAccount(targetAcc.id)
+                                    val newList = container.prefs.getAccounts()
+                                    accounts = newList
+                                    container.userSyncService.saveAccounts(newList)
+                                    if (targetAcc.id == activeAccount?.id) {
+                                        val next = newList.firstOrNull()
+                                        if (next != null) {
+                                            container.switchAccount(next)
+                                        } else {
+                                            container.clearAllLocalData(clearPrefsAccount = true)
+                                            onAllSourcesDeleted()
+                                        }
                                     }
                                 }
-                            }
-                        })
+                            },
+                        )
+                        GlassButton(
+                            text = Ar.cancel,
+                            onClick = { pendingDeleteAccount = null },
+                        )
                     }
                 }
             }

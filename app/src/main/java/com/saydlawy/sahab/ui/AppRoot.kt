@@ -116,6 +116,12 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
         }
     }
 
+    LaunchedEffect(container) {
+        container.switchAccountErrors.collect { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     LaunchedEffect(Unit) {
         val localAccount = container.prefs.account.first()
         if (localAccount != null) {
@@ -216,12 +222,14 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                         windowInfo.mode != DisplayMode.PHONE_PORTRAIT -> Modifier.fillMaxSize()
                         else -> Modifier.fillMaxSize().safeDrawingPadding()
                     }
+                    val onAuthScreen = currentRoute == Routes.CLOUD_LOGIN || currentRoute == Routes.LOGIN
+                    val inAnyPlayer = onPlayer || onInstantPlayer
                     val isOledTheme = themePreferences.selectedThemeId == "oled_cinema"
                     val oledPhoneNavigation = isOledTheme && windowInfo.mode == DisplayMode.PHONE_PORTRAIT
                     val oledWideNavigation = false
-                    val navigationVisible = LocalThemeCustomization.current.isVisible("global_navigation")
+                    val navigationVisible = LocalThemeCustomization.current.isVisible("global_navigation") && !onAuthScreen
                     val adjustedContentModifier = when {
-                        onPlayer || onInstantPlayer -> contentModifier
+                        inAnyPlayer -> contentModifier
                         oledPhoneNavigation && navigationVisible ->
                             contentModifier.padding(bottom = 74.dp)
                         else -> contentModifier
@@ -231,7 +239,7 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                         if (startRoute != null) AppNavHost(nav, container, startRoute)
                     }
 
-                    if (!onPlayer && !onInstantPlayer && navigationVisible && (oledPhoneNavigation || oledWideNavigation)) {
+                    if (!inAnyPlayer && navigationVisible && (oledPhoneNavigation || oledWideNavigation)) {
                         val navigationPlacement = LocalThemeCustomization.current.componentPlacement["global_navigation"] ?: "center"
                         val chromeAlignment = when {
                             oledPhoneNavigation -> Alignment.BottomCenter
@@ -247,14 +255,14 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                         }
                     }
 
-                    RootSyncStatusOverlay(container = container, onPlayer = onPlayer)
+                    RootSyncStatusOverlay(container = container, onPlayer = inAnyPlayer)
 
                     NotificationPermissionPrompt(
                         currentRoute = currentRoute,
                         isTv = isTv,
                     )
 
-                    if (!onPlayer) {
+                    if (!inAnyPlayer) {
                         SyncPinUnlockDialog(
                             container = container,
                             nav = nav,
@@ -263,7 +271,7 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
 
                     GithubUpdatePrompt(
                         container = container,
-                        visible = !onPlayer,
+                        visible = !inAnyPlayer,
                     )
                 }
             }
@@ -303,15 +311,15 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
         composable(Routes.CLOUD_LOGIN) {
             val scope = rememberCoroutineScope()
             var restoringCloud by remember { mutableStateOf(false) }
-            val fromSettings = remember { nav.previousBackStackEntry?.destination?.route == Routes.SETTINGS }
+            val canGoBack = remember { nav.previousBackStackEntry != null }
 
-            BackHandler(enabled = fromSettings && !restoringCloud) {
+            BackHandler(enabled = canGoBack && !restoringCloud) {
                 nav.popBackStack()
             }
 
             Box(Modifier.fillMaxSize()) {
                 CloudLoginScreen(
-                    skipLabel = if (fromSettings) "رجوع" else "تخطي الآن (بدون حفظ سحابي)",
+                    skipLabel = if (canGoBack) "رجوع" else "تخطي الآن (بدون حفظ سحابي)",
                     onSuccess = {
                         if (!restoringCloud) {
                             restoringCloud = true
@@ -321,6 +329,7 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                                 val restoredAccount = runCatching {
                                     container.syncCoordinator.performCloudRestoreAndMerge()
                                 }.getOrNull()
+                                val wasStillShowing = restoringCloud
                                 restoringCloud = false
                                 if (restoredAccount != null) {
                                     container.prefs.setActiveAccount(restoredAccount.id)
@@ -330,19 +339,25 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                                         forceCatalog = false,
                                         reason = "cloud_login_restore",
                                     )
-                                    nav.navigate(Routes.HOME) {
-                                        popUpTo(Routes.CLOUD_LOGIN) { inclusive = true }
+                                    if (wasStillShowing) {
+                                        nav.navigate(Routes.HOME) {
+                                            popUpTo(Routes.CLOUD_LOGIN) { inclusive = true }
+                                        }
                                     }
-                                } else {
-                                    nav.navigate(Routes.LOGIN) {
-                                        popUpTo(Routes.CLOUD_LOGIN) { inclusive = true }
+                                } else if (wasStillShowing) {
+                                    if (canGoBack && container.repo.account != null) {
+                                        nav.popBackStack()
+                                    } else {
+                                        nav.navigate(Routes.LOGIN) {
+                                            popUpTo(Routes.CLOUD_LOGIN) { inclusive = true }
+                                        }
                                     }
                                 }
                             }
                         }
                     },
                     onSkip = {
-                        if (fromSettings) {
+                        if (canGoBack) {
                             nav.popBackStack()
                         } else {
                             // مسار التخطي بدون حساب سحابي: لا يتم تفعيل أي رفع سحابي
@@ -355,13 +370,13 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                 if (restoringCloud) {
                     val overlayFocus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { overlayFocus.requestFocus() } }
-                    BackHandler(enabled = true) { }
+                    BackHandler(enabled = true) {
+                        restoringCloud = false
+                        if (canGoBack) nav.popBackStack()
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .focusRequester(overlayFocus)
-                            .focusable()
-                            .onPreviewKeyEvent { true }
                             .background(Color.Black.copy(alpha = 0.68f))
                             .pointerInput(Unit) { detectTapGestures { } },
                         contentAlignment = Alignment.Center,
@@ -375,6 +390,15 @@ private fun AppNavHost(nav: NavHostController, container: AppContainer, start: S
                                     color = Palette.Text,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                com.saydlawy.sahab.ui.components.GlassButton(
+                                    text = "متابعة في الخلفية",
+                                    onClick = {
+                                        restoringCloud = false
+                                        if (canGoBack) nav.popBackStack()
+                                    },
+                                    modifier = Modifier.focusRequester(overlayFocus),
                                 )
                             }
                         }
@@ -654,13 +678,12 @@ private fun RootSyncStatusOverlay(
     if (switchingAccount && !onPlayer) {
         val overlayFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { overlayFocus.requestFocus() } }
-        BackHandler(enabled = true) { }
+        BackHandler(enabled = true) {
+            container.dismissSwitchingOverlay()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .focusRequester(overlayFocus)
-                .focusable()
-                .onPreviewKeyEvent { true }
                 .background(Color.Black.copy(alpha = 0.58f))
                 .pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = Alignment.Center,
@@ -674,6 +697,12 @@ private fun RootSyncStatusOverlay(
                         color = Palette.Text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    com.saydlawy.sahab.ui.components.GlassButton(
+                        text = "متابعة في الخلفية",
+                        onClick = { container.dismissSwitchingOverlay() },
+                        modifier = Modifier.focusRequester(overlayFocus),
                     )
                 }
             }

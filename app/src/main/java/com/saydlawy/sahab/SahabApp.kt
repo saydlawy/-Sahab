@@ -349,6 +349,13 @@ class AppContainer(context: Context) {
         }
     }
 
+    private val _switchAccountErrors = MutableSharedFlow<String>(extraBufferCapacity = 2)
+    val switchAccountErrors: kotlinx.coroutines.flow.SharedFlow<String> = _switchAccountErrors
+
+    fun dismissSwitchingOverlay() {
+        _switchingAccount.value = false
+    }
+
     fun switchAccount(acc: Account) {
         _switchingAccount.value = true
         repo.setAccount(acc)
@@ -371,6 +378,7 @@ class AppContainer(context: Context) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.e("SahabSwitch", "Failed to switch account: ${e.message}")
+                _switchAccountErrors.tryEmit("تعذّر تحديث بيانات الاشتراك الجديد، يمكنك إعادة المحاولة من الإعدادات.")
             } finally {
                 _switchingAccount.value = false
             }

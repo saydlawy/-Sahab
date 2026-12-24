@@ -293,13 +293,17 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
         }
     }
 
+    var lockedLandscapeByUser by remember { mutableStateOf(false) }
+
     val toggleOrientation: () -> Unit = {
         val activity = context.findActivity()
         if (activity != null && !isTv) {
-            activity.requestedOrientation = if (displayMode == DisplayMode.PHONE_PORTRAIT) {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            if (displayMode == DisplayMode.PHONE_PORTRAIT) {
+                lockedLandscapeByUser = true
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                lockedLandscapeByUser = false
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
         }
     }
@@ -330,6 +334,14 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
         onDispose {
             if (!isTv && activity != null) {
                 activity.requestedOrientation = previousOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                val window = activity.window
+                if (window != null) {
+                    val lp = window.attributes
+                    if (lp.screenBrightness != android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                        lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        window.attributes = lp
+                    }
+                }
             }
             releasePlayerNow()
         }
@@ -555,6 +567,7 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
             showEpisodesDrawer -> showEpisodesDrawer = false
             showQuickChannelsDrawer && currentIsLive -> showQuickChannelsDrawer = false
             controlsVisible && displayMode != DisplayMode.PHONE_PORTRAIT -> controlsVisible = false
+            !isTv && displayMode == DisplayMode.PHONE_LANDSCAPE && lockedLandscapeByUser -> toggleOrientation()
             else -> exitPlayerNow()
         }
     }
@@ -902,6 +915,7 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
                                 else showEpisodesDrawer = !showEpisodesDrawer
                                 interactions++
                             },
+                            onExitFullscreen = if (!isTv && displayMode == DisplayMode.PHONE_LANDSCAPE) toggleOrientation else null,
                         )
                     }
 
