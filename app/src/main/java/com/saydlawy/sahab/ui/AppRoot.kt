@@ -219,7 +219,7 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                     if (!onPlayer) DreamyBackground()
                     val contentModifier = when {
                         onPlayer || onInstantPlayer -> Modifier.fillMaxSize()
-                        windowInfo.mode == DisplayMode.TABLET_OR_TV && isTv -> Modifier.fillMaxSize()
+                        windowInfo.mode != DisplayMode.PHONE_PORTRAIT -> Modifier.fillMaxSize()
                         else -> Modifier.fillMaxSize().safeDrawingPadding()
                     }
                     val onAuthScreen = currentRoute == Routes.CLOUD_LOGIN || currentRoute == Routes.LOGIN
