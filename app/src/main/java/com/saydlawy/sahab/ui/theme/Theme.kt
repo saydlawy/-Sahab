@@ -211,7 +211,9 @@ fun SahabTheme(
     val scheme = remember(colors) {
         darkColorScheme(
             primary = colors["Royal"] ?: Color(0xFF8E45FF),
+            onPrimary = Color.White,
             secondary = colors["Glow"] ?: Color(0xFF7DC4FF),
+            onSecondary = Color.White,
             background = colors["DeepBlue"] ?: Color(0xFF0B0F24),
             surface = colors["CardSurface"] ?: Color(0xFF161A29),
             onSurface = colors["Text"] ?: Color.White,

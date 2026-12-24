@@ -27,7 +27,7 @@ fun DreamyBackground() {
             .fillMaxSize()
             .drawWithCache {
                 val bgBrush = if (themeId == "oled_cinema") {
-                    Brush.verticalGradient(colors = listOf(Color.Black, Color.Black))
+                    Brush.verticalGradient(colors = listOf(bg, bg))
                 } else {
                     Brush.verticalGradient(
                         colors = listOf(bgTop, bg, bg),

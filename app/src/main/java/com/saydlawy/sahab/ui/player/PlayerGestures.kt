@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -203,7 +204,8 @@ internal fun PhonePortraitPlayerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isInPipMode) Color.Black else OsdSurfaceLowest),
+            .background(if (isInPipMode) Color.Black else OsdSurfaceLowest)
+            .then(if (isInPipMode) Modifier else Modifier.safeDrawingPadding()),
     ) {
         // 1. Top 16:9 Video Viewport (expands full screen in PiP without recreating PlayerView)
         Box(
@@ -440,6 +442,14 @@ internal fun PhonePortraitPlayerScreen(
                         label = qualityLabel,
                         leadingIcon = Ic.Quality,
                         iconTint = OsdPrimary,
+                        onClick = onOpenTracks,
+                    )
+                }
+                item {
+                    OsdPillButton(
+                        label = if (textOff) Ar.subtitlesOff else Ar.subtitles,
+                        leadingIcon = Ic.Subtitles,
+                        iconTint = OsdTertiary,
                         onClick = onOpenTracks,
                     )
                 }

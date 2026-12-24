@@ -203,7 +203,7 @@ internal fun InstantMediaDetailScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Text(
-                                text = "← رجوع",
+                                text = "→ رجوع",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,

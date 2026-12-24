@@ -922,7 +922,7 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
                     // Side Channels Drawer for Live TV (Phone Landscape & TV, aligned to right side in RTL)
                     if (isLive) {
                         AnimatedVisibility(
-                            visible = showQuickChannelsDrawer && error == null,
+                            visible = showQuickChannelsDrawer && !isInPipMode && error == null,
                             enter = slideInHorizontally(tween(260)) { it } + fadeIn(tween(200)),
                             exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(160)),
                             modifier = Modifier
@@ -947,7 +947,7 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
                     // Side Episodes Drawer for VOD (aligned to right side in RTL)
                     if (!isLive) {
                         AnimatedVisibility(
-                            visible = showEpisodesDrawer && error == null,
+                            visible = showEpisodesDrawer && !isInPipMode && error == null,
                             enter = slideInHorizontally(tween(260)) { it } + fadeIn(tween(200)),
                             exit = slideOutHorizontally(tween(220)) { it } + fadeOut(tween(160)),
                             modifier = Modifier
@@ -975,37 +975,39 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
                         }
                     }
 
-                    error?.let { message ->
-                        val errorRetryFocus = remember { FocusRequester() }
-                        LaunchedEffect(message) {
-                            withFrameNanos { }
-                            runCatching { errorRetryFocus.requestFocus() }
-                        }
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(OsdSurfaceLow.copy(alpha = 0.94f))
-                                .border(1.dp, OsdOutlineVariant.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
-                                .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                message,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = OsdOnSurface,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GlassButton(
-                                    Ar.retry,
-                                    { vm.retry() },
-                                    modifier = Modifier.focusRequester(errorRetryFocus),
-                                    primary = true,
-                                    autoFocus = true,
+                    if (!isInPipMode) {
+                        error?.let { message ->
+                            val errorRetryFocus = remember { FocusRequester() }
+                            LaunchedEffect(message) {
+                                withFrameNanos { }
+                                runCatching { errorRetryFocus.requestFocus() }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(OsdSurfaceLow.copy(alpha = 0.94f))
+                                    .border(1.dp, OsdOutlineVariant.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+                                    .padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    message,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OsdOnSurface,
                                 )
-                                GlassButton(Ar.back, exitPlayerNow)
+                                Spacer(Modifier.height(16.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    GlassButton(
+                                        Ar.retry,
+                                        { vm.retry() },
+                                        modifier = Modifier.focusRequester(errorRetryFocus),
+                                        primary = true,
+                                        autoFocus = true,
+                                    )
+                                    GlassButton(Ar.back, exitPlayerNow)
+                                }
                             }
                         }
                     }
@@ -1014,24 +1016,26 @@ internal fun PlayerContent(container: AppContainer, request: PlayRequest, onBack
         }
     }
 
-    activeTrackSection?.let { section ->
-        TracksDialog(
-            tracks = tracks,
-            exo = exo,
-            trackSelectionParams = trackSelectionParams,
-            initialSection = section,
-        ) {
-            activeTrackSection = null
-            interactions++
+    if (!isInPipMode) {
+        activeTrackSection?.let { section ->
+            TracksDialog(
+                tracks = tracks,
+                exo = exo,
+                trackSelectionParams = trackSelectionParams,
+                initialSection = section,
+            ) {
+                activeTrackSection = null
+                interactions++
+                vm.bumpPlayFocusTick()
+            }
+        }
+        if (showGuide && isLive) {
+            EpgDialog(channelName = item.title, channelId = item.id) {
+                showGuide = false
+                interactions++
             vm.bumpPlayFocusTick()
         }
     }
-    if (showGuide && isLive) {
-        EpgDialog(channelName = item.title, channelId = item.id) {
-            showGuide = false
-            interactions++
-            vm.bumpPlayFocusTick()
-        }
     }
 }
 

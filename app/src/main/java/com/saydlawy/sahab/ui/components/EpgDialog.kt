@@ -62,6 +62,9 @@ fun EpgDialog(channelName: String, channelId: String, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl,
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -171,6 +174,7 @@ private fun ProgramList(programs: List<Program>) {
                     }
                 }
             }
+        }
         }
     }
 }

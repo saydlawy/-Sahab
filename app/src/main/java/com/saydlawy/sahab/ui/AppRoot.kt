@@ -219,7 +219,7 @@ fun AppRoot(container: AppContainer, onReady: () -> Unit = {}) {
                     if (!onPlayer) DreamyBackground()
                     val contentModifier = when {
                         onPlayer || onInstantPlayer -> Modifier.fillMaxSize()
-                        windowInfo.mode != DisplayMode.PHONE_PORTRAIT -> Modifier.fillMaxSize()
+                        windowInfo.mode == DisplayMode.TABLET_OR_TV && isTv -> Modifier.fillMaxSize()
                         else -> Modifier.fillMaxSize().safeDrawingPadding()
                     }
                     val onAuthScreen = currentRoute == Routes.CLOUD_LOGIN || currentRoute == Routes.LOGIN
@@ -618,6 +618,7 @@ private fun SyncPinUnlockDialog(
                     placeholder = "رمز المزامنة (Sync PIN)",
                     keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
                     password = true,
+                    ltr = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (errorMsg != null) {
