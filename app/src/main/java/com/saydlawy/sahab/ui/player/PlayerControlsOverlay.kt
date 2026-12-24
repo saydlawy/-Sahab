@@ -395,10 +395,9 @@ internal fun UnifiedFullscreenPlayerOsd(
                         )
                         if (onExitFullscreen != null) {
                             OsdPillButton(
-                                text = "تصغير",
-                                icon = Ic.ArrowDown,
-                                active = false,
+                                label = "تصغير",
                                 onClick = onExitFullscreen,
+                                leadingIcon = Ic.ArrowDown,
                             )
                         }
                     }
