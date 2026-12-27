@@ -163,10 +163,9 @@ private data class StremioAddonCatalogResponse(
 )
 
 class StremioAddonClient(
-    @Suppress("UNUSED_PARAMETER")
     private val client: OkHttpClient,
 ) {
-    private val addonHttpClient: OkHttpClient = OkHttpClient.Builder()
+    private val addonHttpClient: OkHttpClient = client.newBuilder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .callTimeout(4500, TimeUnit.MILLISECONDS)

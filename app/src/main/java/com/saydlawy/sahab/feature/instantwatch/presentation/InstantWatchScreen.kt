@@ -69,8 +69,7 @@ fun InstantWatchScreen(
     val uriHandler = LocalUriHandler.current
     val config = LocalConfiguration.current
     val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTv = (config.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION ||
-        config.screenWidthDp >= 840
+    val isTv = com.saydlawy.sahab.ui.LocalIsTv.current
 
     val settings by sessionManager.preferences.settings.collectAsState()
     val customWatchlists by sessionManager.preferences.customWatchlists.collectAsState()

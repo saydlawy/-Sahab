@@ -16,12 +16,17 @@ class QrSyncReceiverSession(
     private val scope: CoroutineScope,
     private val onReceived: (InstantWatchTransferPayload, String) -> Unit,
 ) {
+    @Volatile
     private var serverSocket: ServerSocket? = null
+    @Volatile
     private var lanJob: Job? = null
+    @Volatile
     private var firestoreListener: ListenerRegistration? = null
     private val handled = AtomicBoolean(false)
 
     fun start(onReady: (QrPairSession) -> Unit) {
+        close()
+        handled.set(false)
         val code = InstantWatchQrSync.randomCode(6)
         val token = InstantWatchQrSync.randomCode(10)
 
@@ -62,25 +67,25 @@ class QrSyncReceiverSession(
     private fun listenLanSocket(code: String, token: String) {
         val ss = serverSocket ?: return
         while (!handled.get() && !ss.isClosed) {
-            val client = runCatching { ss.accept() }.getOrNull() ?: break
+            val accepted = runCatching { ss.accept() }.getOrNull() ?: break
             runCatching {
-                client.soTimeout = 4000
-                val rawText = readHttpRequest(BufferedInputStream(client.getInputStream())).toString(Charsets.UTF_8)
-                val idx = rawText.indexOf("\r\n\r\n")
-                val headers = if (idx >= 0) rawText.substring(0, idx) else rawText
-                val body = if (idx >= 0) rawText.substring(idx + 4) else ""
-                if (headers.contains("t=$token") && body.isNotBlank()) {
-                    val parsed = qrSyncJson.decodeFromString<InstantWatchTransferPayload>(body)
-                    client.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK".toByteArray())
-                    client.close()
-                    if (handled.compareAndSet(false, true)) {
-                        runCatching { FirebaseFirestore.getInstance().collection(InstantWatchQrSync.COLLECTION).document(code).delete() }
-                        close()
-                        scope.launch(Dispatchers.Main) { onReceived(parsed, "أوفلاين (Wi-Fi)") }
+                accepted.use { client ->
+                    client.soTimeout = 4000
+                    val rawText = readHttpRequest(BufferedInputStream(client.getInputStream())).toString(Charsets.UTF_8)
+                    val idx = rawText.indexOf("\r\n\r\n")
+                    val headers = if (idx >= 0) rawText.substring(0, idx) else rawText
+                    val body = if (idx >= 0) rawText.substring(idx + 4) else ""
+                    if (headers.contains("t=$token") && body.isNotBlank()) {
+                        val parsed = qrSyncJson.decodeFromString<InstantWatchTransferPayload>(body)
+                        client.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK".toByteArray())
+                        if (handled.compareAndSet(false, true)) {
+                            runCatching { FirebaseFirestore.getInstance().collection(InstantWatchQrSync.COLLECTION).document(code).delete() }
+                            close()
+                            scope.launch(Dispatchers.Main) { onReceived(parsed, "أوفلاين (Wi-Fi)") }
+                        }
+                    } else {
+                        client.getOutputStream().write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     }
-                } else {
-                    client.getOutputStream().write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
-                    client.close()
                 }
             }
         }

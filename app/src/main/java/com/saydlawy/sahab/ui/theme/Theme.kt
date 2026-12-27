@@ -78,7 +78,7 @@ private fun resolvedColors(settings: ThemePreferences): Map<String, Color> {
         parseThemeColor(value)?.let { color -> if (key in base) base[key] = color }
     }
     settings.customization(id).let { customization ->
-        val alpha = customization.glassOpacity.coerceIn(0.15f, 1f)
+        val alpha = customization.glassOpacity.coerceIn(0.35f, 1f)
         listOf("Glass", "GlassStrong").forEach { key ->
             base[key]?.let { color -> base[key] = color.copy(alpha = color.alpha * alpha) }
         }

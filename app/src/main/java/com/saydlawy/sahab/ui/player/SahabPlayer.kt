@@ -139,6 +139,7 @@ object SahabPlayer {
             runCatching { player.clearMediaItems() }
             runCatching { player.release() }
             resetNetworkConnections()
+            runCatching { httpClient.dispatcher.executorService.shutdown() }
         }
     }
 

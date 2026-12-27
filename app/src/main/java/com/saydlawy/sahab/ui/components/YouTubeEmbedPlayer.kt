@@ -106,6 +106,7 @@ fun YouTubeEmbedPlayer(
                     wv.stopLoading()
                     wv.loadUrl("about:blank")
                     wv.clearHistory()
+                    (wv.parent as? ViewGroup)?.removeView(wv)
                     wv.removeAllViews()
                     wv.destroy()
                 }
@@ -173,7 +174,16 @@ fun YouTubeEmbedPlayer(
                                     view: WebView?,
                                     detail: RenderProcessGoneDetail?,
                                 ): Boolean {
+                                    val crashed = view ?: webViewRef
                                     webViewRef = null
+                                    crashed?.let { wv ->
+                                        runCatching {
+                                            wv.removeJavascriptInterface("SahabYtBridge")
+                                            (wv.parent as? ViewGroup)?.removeView(wv)
+                                            wv.removeAllViews()
+                                            wv.destroy()
+                                        }
+                                    }
                                     if (renderEpoch < MAX_WEBVIEW_RENDER_RETRIES) {
                                         renderEpoch++
                                     } else {

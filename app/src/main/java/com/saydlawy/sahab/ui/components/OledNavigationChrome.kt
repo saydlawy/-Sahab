@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,7 +60,7 @@ internal fun OledNavigationChrome(current: String?, onTab: (String) -> Unit, mod
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xFF141822).copy(alpha = 0.88f))
                 .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp))
-                .height(60.dp)
+                .heightIn(min = 60.dp)
                 .focusGroup()
                 .focusRestorer()
                 .padding(horizontal = 6.dp),

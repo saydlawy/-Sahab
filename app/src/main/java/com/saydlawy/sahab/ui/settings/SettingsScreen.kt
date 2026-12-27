@@ -243,7 +243,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "مسارات البيانات والإحصائيات",
                         subtitle = "السحابة، Room، الكاش، وحالة الاكتمال",
-                        icon = Ic.Cloud,
+                        icon = Ic.List,
                         isSelected = selectedCategory == "data_flow",
                         itemKey = "settings_menu_data_flow",
                         onClick = { selectCat("data_flow") },
@@ -251,7 +251,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "المشاهدة الفورية",
                         subtitle = "التفعيل، الترجمة العربية، وسجل المشاهدة",
-                        icon = Ic.Cloud,
+                        icon = Ic.Play,
                         isSelected = selectedCategory == "instant_watch",
                         itemKey = "settings_menu_instant_watch",
                         onClick = { selectCat("instant_watch") },
@@ -259,7 +259,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "الذكاء الاصطناعي (Gemini)",
                         subtitle = "إدارة مفاتيح توليد قصص الأفلام",
-                        icon = Ic.Cloud,
+                        icon = Ic.Star,
                         isSelected = selectedCategory == "ai",
                         itemKey = "settings_menu_ai",
                         onClick = { selectCat("ai") },
@@ -335,7 +335,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "مسارات البيانات والإحصائيات",
                         subtitle = "السحابة، Room، الكاش، وحالة الاكتمال",
-                        icon = Ic.Cloud,
+                        icon = Ic.List,
                         isSelected = false,
                         itemKey = "settings_menu_data_flow",
                         onClick = { selectCat("data_flow") },
@@ -343,7 +343,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "المشاهدة الفورية",
                         subtitle = "التفعيل، الترجمة العربية، وسجل المشاهدة",
-                        icon = Ic.Cloud,
+                        icon = Ic.Play,
                         isSelected = false,
                         itemKey = "settings_menu_instant_watch",
                         onClick = { selectCat("instant_watch") },
@@ -351,7 +351,7 @@ fun SettingsScreen(
                     SettingsMenuItem(
                         title = "الذكاء الاصطناعي (Gemini)",
                         subtitle = "إدارة مفاتيح توليد قصص الأفلام",
-                        icon = Ic.Cloud,
+                        icon = Ic.Star,
                         isSelected = false,
                         itemKey = "settings_menu_ai",
                         onClick = { selectCat("ai") },

@@ -84,7 +84,9 @@ class BrowseViewModel(
 
     private var defaultCategories: List<Category> = emptyList()
     private var providerAllCache: List<Poster> = emptyList()
-    private val providerCategoryCache = HashMap<String, List<Poster>>()
+    private val providerCategoryCache = object : LinkedHashMap<String, List<Poster>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Poster>>?): Boolean = size > 12
+    }
     private var nextCursorOrder: Int? = null
     private var nextCursorSahabId: String? = null
     private var fallbackOffset: Int = 0

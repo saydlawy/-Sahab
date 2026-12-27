@@ -14,17 +14,14 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class TorrServerDiscovery(
-    @Suppress("UNUSED_PARAMETER") client: OkHttpClient,
+    client: OkHttpClient,
 ) {
-    // Dedicated client without RetryInterceptor or shared disk cache for fast, reliable LAN probing.
-    private val fastClient = OkHttpClient.Builder()
-        .dispatcher(okhttp3.Dispatcher().apply {
-            maxRequests = 64
-            maxRequestsPerHost = 64
-        })
+    // Shares ConnectionPool/Dispatcher from AppContainer.client with fast LAN timeouts.
+    private val fastClient = client.newBuilder()
         .connectTimeout(900, TimeUnit.MILLISECONDS)
         .readTimeout(1_200, TimeUnit.MILLISECONDS)
         .callTimeout(1_500, TimeUnit.MILLISECONDS)
+        .retryOnConnectionFailure(false)
         .build()
 
     suspend fun findWorkingServer(

@@ -524,6 +524,9 @@ fun NativeMedia3Player(
                     view.resizeMode = media3ResizeMode
                 }
             },
+            onRelease = { view ->
+                view.player = null
+            },
             modifier = Modifier.fillMaxSize(),
         )
 
