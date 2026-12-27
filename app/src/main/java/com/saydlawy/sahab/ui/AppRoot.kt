@@ -727,7 +727,11 @@ private fun GithubUpdatePrompt(
     visible: Boolean = true,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pendingUpdate by remember { mutableStateOf<com.saydlawy.sahab.data.GithubReleaseUpdate?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    var statusError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(5_000L)
@@ -736,7 +740,7 @@ private fun GithubUpdatePrompt(
 
     if (!visible) return
     val update = pendingUpdate ?: return
-    androidx.compose.ui.window.Dialog(onDismissRequest = { pendingUpdate = null }) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (!downloading) pendingUpdate = null }) {
         com.saydlawy.sahab.ui.components.GlassPanel(
             modifier = Modifier.fillMaxWidth(),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
@@ -751,33 +755,67 @@ private fun GithubUpdatePrompt(
                     fontSize = 16.sp,
                 )
                 Text(
-                    "يتوفر إصدار أحدث من سحاب (${update.title}). يمكنك تحميله الآن أو لاحقاً.",
+                    "يتوفر إصدار أحدث من سحاب (${update.title}). يمكنك تحميله وتثبيته مباشرة الآن.",
                     color = Palette.TextDim,
                     fontSize = 13.sp,
                 )
+                if (downloading) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Palette.FocusCyan,
+                    )
+                    Text(
+                        text = "جارٍ تحميل التحديث... ${(progress * 100).toInt()}%",
+                        color = Palette.FocusCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (!statusError.isNullOrBlank()) {
+                    Text(
+                        text = statusError!!,
+                        color = Palette.Danger,
+                        fontSize = 12.sp,
+                    )
+                }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     com.saydlawy.sahab.ui.components.GlassButton(
-                        text = "تحديث الآن",
+                        text = if (downloading) "جارٍ التحميل..." else "تحديث الآن",
                         primary = true,
                         onClick = {
-                            val target = update.apkUrl.ifBlank { update.htmlUrl }
-                            if (com.saydlawy.sahab.data.GithubReleaseUpdater.isTrustedReleaseUrl(target)) {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(
-                                            android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(target),
-                                        ),
-                                    )
+                            if (downloading) return@GlassButton
+                            downloading = true
+                            progress = 0f
+                            statusError = null
+                            scope.launch {
+                                val outcome = com.saydlawy.sahab.data.GithubReleaseUpdater.downloadAndInstallApk(
+                                    context = context,
+                                    client = container.client,
+                                    update = update,
+                                    onProgress = { p -> progress = p },
+                                )
+                                downloading = false
+                                when (outcome) {
+                                    is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.InstallerLaunched -> {
+                                        pendingUpdate = null
+                                    }
+                                    is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.PermissionSettingsOpened -> {
+                                        statusError = "فعّل «السماح من هذا المصدر» ثم اضغط «تحديث الآن» مجدداً."
+                                    }
+                                    is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.Error -> {
+                                        statusError = outcome.message
+                                    }
                                 }
                             }
-                            pendingUpdate = null
                         },
                     )
-                    com.saydlawy.sahab.ui.components.GlassButton(
-                        text = "لاحقاً",
-                        onClick = { pendingUpdate = null },
-                    )
+                    if (!downloading) {
+                        com.saydlawy.sahab.ui.components.GlassButton(
+                            text = "لاحقاً",
+                            onClick = { pendingUpdate = null },
+                        )
+                    }
                 }
             }
         }

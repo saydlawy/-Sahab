@@ -266,6 +266,52 @@ fun SettingsScreen(
                     )
 
                     Spacer(Modifier.height(8.dp))
+                    val wideUpdateScope = androidx.compose.runtime.rememberCoroutineScope()
+                    var wideCheckingUpdate by remember { mutableStateOf(false) }
+                    GlassButton(
+                        text = if (wideCheckingUpdate) "جارٍ التحقق..." else "التحقق من التحديثات",
+                        onClick = {
+                            if (wideCheckingUpdate) return@GlassButton
+                            wideCheckingUpdate = true
+                            wideUpdateScope.launch {
+                                val found = com.saydlawy.sahab.data.GithubReleaseUpdater.checkForUpdate(container.client)
+                                if (found == null) {
+                                    wideCheckingUpdate = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "أنت تستخدم أحدث إصدار من سحاب",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "جارٍ تحميل ${found.title}...",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                    val res = com.saydlawy.sahab.data.GithubReleaseUpdater.downloadAndInstallApk(
+                                        context = context,
+                                        client = container.client,
+                                        update = found,
+                                        onProgress = {},
+                                    )
+                                    wideCheckingUpdate = false
+                                    if (res is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.Error) {
+                                        android.widget.Toast.makeText(context, res.message, android.widget.Toast.LENGTH_LONG).show()
+                                    } else if (res is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.PermissionSettingsOpened) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "فعّل «السماح من هذا المصدر» ثم أعد الضغط على التحقق من التحديثات",
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
+                        icon = Ic.Refresh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .restorableFocus(Routes.SETTINGS, "settings_check_update_btn"),
+                    )
                     GlassButton(
                         text = Ar.logout,
                         onClick = {
@@ -358,6 +404,50 @@ fun SettingsScreen(
                     )
 
                     Spacer(Modifier.height(16.dp))
+                    val updateScope = androidx.compose.runtime.rememberCoroutineScope()
+                    var checkingUpdate by remember { mutableStateOf(false) }
+                    GlassButton(
+                        text = if (checkingUpdate) "جارٍ التحقق من التحديثات..." else "التحقق من التحديثات",
+                        onClick = {
+                            if (checkingUpdate) return@GlassButton
+                            checkingUpdate = true
+                            updateScope.launch {
+                                val found = com.saydlawy.sahab.data.GithubReleaseUpdater.checkForUpdate(container.client)
+                                if (found == null) {
+                                    checkingUpdate = false
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "أنت تستخدم أحدث إصدار من سحاب",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "جارٍ تحميل ${found.title}...",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                    val res = com.saydlawy.sahab.data.GithubReleaseUpdater.downloadAndInstallApk(
+                                        context = context,
+                                        client = container.client,
+                                        update = found,
+                                        onProgress = {},
+                                    )
+                                    checkingUpdate = false
+                                    if (res is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.Error) {
+                                        android.widget.Toast.makeText(context, res.message, android.widget.Toast.LENGTH_LONG).show()
+                                    } else if (res is com.saydlawy.sahab.data.GithubReleaseUpdater.InstallOutcome.PermissionSettingsOpened) {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "فعّل «السماح من هذا المصدر» ثم أعد الضغط على التحقق من التحديثات",
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
+                        icon = Ic.Refresh,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     GlassButton(
                         text = Ar.logout,
                         onClick = { showLogoutConfirm = true },
