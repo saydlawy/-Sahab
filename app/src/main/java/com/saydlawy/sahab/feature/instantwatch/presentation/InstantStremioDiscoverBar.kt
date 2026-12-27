@@ -115,7 +115,7 @@ internal fun InstantStremioHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (onBack != null) {
-                StremioIconPill(text = "←", onClick = onBack)
+                StremioIconPill(text = "→", onClick = onBack)
             }
             var searchFocused by remember { mutableStateOf(false) }
             Surface(

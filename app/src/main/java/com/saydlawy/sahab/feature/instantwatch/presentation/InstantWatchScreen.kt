@@ -877,7 +877,7 @@ fun InstantWatchScreen(
     val cardWidth = if (isTv) 156.dp else if (isLandscape) 128.dp else 134.dp
     val cardImageHeight = if (isTv) 216.dp else if (isLandscape) 168.dp else 186.dp
 
-    val useTopTabBar = isTv || isLandscape
+    val useTopTabBar = true
     val handleSelectTab: (String) -> Unit = { tab ->
         activeTab = tab
         when (tab) {
@@ -1081,9 +1081,9 @@ fun InstantWatchScreen(
                             modifier = Modifier.size(26.dp),
                             strokeWidth = 2.5.dp,
                         )
-                        if (isLoading) {
+                        if (isLoading && statusMessage.isNullOrBlank()) {
                             Text(
-                                text = statusMessage ?: "جارٍ البحث في TMDB والإضافات...",
+                                text = "جارٍ البحث في TMDB والإضافات...",
                                 color = Palette.Text,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,

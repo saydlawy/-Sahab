@@ -165,7 +165,7 @@ internal fun InstantBrowseScreen(
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        text = "← رجوع",
+                        text = "→ رجوع",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -202,6 +202,7 @@ internal fun InstantBrowseScreen(
                     .padding(vertical = 6.dp),
                 contentPadding = PaddingValues(horizontal = horizontalPad),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (supportsTypeTabs) {
                     items(BrowseTypeTab.entries.size) { idx ->
@@ -228,6 +229,17 @@ internal fun InstantBrowseScreen(
                         }
                     }
                 }
+                if (supportsTypeTabs && supportsSort) {
+                    item(key = "filter_sort_divider") {
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .width(1.dp)
+                                .height(20.dp)
+                                .background(Palette.GlassBorder),
+                        )
+                    }
+                }
                 if (supportsSort) {
                     items(BrowseSortOption.entries.size) { idx ->
                         val opt = BrowseSortOption.entries[idx]
@@ -235,17 +247,17 @@ internal fun InstantBrowseScreen(
                         Surface(
                             onClick = { sortOption = opt },
                             shape = CircleShape,
-                            color = if (selected) Palette.FocusCyan else Palette.CardSurface.copy(alpha = 0.72f),
+                            color = if (selected) Palette.Royal else Palette.CardSurface.copy(alpha = 0.72f),
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (selected) Palette.FocusCyan else Palette.GlassBorder,
+                                color = if (selected) Palette.Royal else Palette.GlassBorder,
                             ),
                         ) {
                             Text(
                                 text = opt.label,
                                 fontSize = pillFont,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Palette.CinematicBg else Palette.Text.copy(alpha = 0.88f),
+                                color = if (selected) Color.White else Palette.Text.copy(alpha = 0.88f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = pillHPad, vertical = pillVPad),

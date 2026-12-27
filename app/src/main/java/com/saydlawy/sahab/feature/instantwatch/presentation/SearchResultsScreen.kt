@@ -79,7 +79,7 @@ fun SearchResultsScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(
-                        text = "← رجوع",
+                        text = "→ رجوع",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -345,7 +345,7 @@ private fun HorizontalAddonSearchCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(2f / 3f)
                 .background(Palette.CinematicBgSecondary),
         ) {
             if (!item.posterUrl.isNullOrBlank()) {
@@ -358,14 +358,14 @@ private fun HorizontalAddonSearchCard(
             }
             item.rating?.let { score ->
                 Surface(
-                    color = Color.Black.copy(alpha = 0.72f),
+                    color = Palette.CinematicBg.copy(alpha = 0.78f),
                     shape = RoundedCornerShape(bottomStart = 8.dp),
                     modifier = Modifier.align(Alignment.TopEnd),
                 ) {
                     Text(
                         text = "★ ${String.format(Locale.US, "%.1f", score)}",
                         color = Palette.Gold,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )

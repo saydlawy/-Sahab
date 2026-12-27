@@ -159,7 +159,7 @@ internal fun InstantMediaDetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isWide) 240.dp else 220.dp)
+                    .height(if (isWide) 260.dp else 256.dp)
                     .background(Palette.CinematicBg),
             ) {
                 val bgUrl = details?.backdropUrl ?: item.posterUrl
